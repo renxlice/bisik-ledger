@@ -5,6 +5,7 @@
 Built for **AI in Finance: Investing & Financial Decisions (2026-2027)**.
 
 - **Live Web App (Zero Sign-Up, 0 Bytes Uploaded):** https://renxlice.github.io/bisik-ledger/
+- **2-Minute Live Demo Video:** https://youtu.be/UwOqqPXCXq8
 - **License:** MIT
 - **Educational Disclaimer:** Bisik Ledger is an educational financial disclosure analysis tool. It does **not** connect to brokerage accounts, does **not** provide personalized investment advice, and makes **no** return guarantees. Always verify figures directly against official SEC EDGAR filings, statutory prospectuses, bank statements, or with a licensed financial professional.
 
