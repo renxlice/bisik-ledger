@@ -1,413 +1,418 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>Bisik Ledger · Local-First Financial Disclosure &amp; Risk Auditor</title>
-  <meta name="description" content="Audit financial disclosures, hidden ETF fees, Non-GAAP vs. GAAP gaps, and personal cashflow drift locally in your browser with calibrated L2 logistic risk scoring and zero cloud uploads." />
-  <meta name="theme-color" content="#0D231D" />
-  <meta name="referrer" content="no-referrer" />
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; object-src 'none'; base-uri 'self'; form-action 'none';" />
-  <link rel="icon" type="image/svg+xml" href="./assets/logo-mark.svg" />
-  <link rel="preload" href="./assets/fonts/instrument-serif-regular.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="./assets/fonts/instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="preload" href="./assets/fonts/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin />
-  <link rel="stylesheet" href="./styles.css" />
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://cdnjs.cloudflare.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'none';">
+  <title>Bisik Ledger · Verify financial claims locally</title>
+  <meta name="description" content="Compare investor decks against Form 10-K filings, ETF flyers against statutory prospectuses, and budgets against bank CSV statements 100% locally in your browser.">
+  <link rel="icon" type="image/svg+xml" href="./assets/logo-mark.svg">
+  <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-  <a href="#workspace" class="skip-link">Skip to financial audit studio</a>
+  <a class="skip-link" href="#app-window">Skip to workspace</a>
 
-  <!-- Quiet Sticky Swiss-Treasury Topbar with Single Guide Button -->
-  <header class="topbar" id="topbar">
+  <!-- Quiet Apple-Calm Top Navigation (60px) -->
+  <header class="topbar">
     <div class="container topbar-inner">
-      <a href="#" class="brand" aria-label="Bisik Ledger home">
-        <svg class="brand-mark" viewBox="0 0 128 128" fill="none" aria-hidden="true">
-          <rect x="4" y="4" width="120" height="120" rx="28" fill="#0D231D"/>
-          <rect x="10" y="10" width="108" height="108" rx="22" stroke="#D6A84F" stroke-opacity="0.34" stroke-width="1.5"/>
-          <path d="M36 28 L36 100" stroke="#F6F3EC" stroke-width="9.5" stroke-linecap="round"/>
-          <path d="M51 34 L73 34 C86 34 93 41 93 50 C93 59 86 64 74 64 L51 64" stroke="#F6F3EC" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <path d="M51 64 L76 64 C90 64 98 72 98 83 C98 94 89 100 75 100 L51 100" stroke="#D6A84F" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-          <polygon points="56,64 64,56 72,64 64,72" fill="#22A06B"/>
-        </svg>
-        <span class="brand-word">Bisik<span>.</span></span>
-        <span class="brand-sub">Ledger</span>
+      <a class="brand" href="#" aria-label="Bisik Ledger Home">
+        <img class="brand-logo" src="./assets/logo-mark.svg" width="30" height="30" alt="Bisik Ledger logo">
+        <span class="brand-name">Bisik Ledger</span>
       </a>
 
-      <nav class="nav-links" aria-label="Primary">
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="#app-window">Workspace</a>
         <a href="#how-it-works">How it works</a>
-        <a href="#workspace">Audit studio</a>
-        <a href="#craft">Brand &amp; safety</a>
-        <a href="https://github.com/renxlice/bisik-ledger" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/renxlice/bisik-ledger" target="_blank" rel="noopener noreferrer">Open source</a>
       </nav>
 
-      <div class="topbar-meta">
-        <span class="privacy-note" title="All file parsing and ML scoring run locally inside your browser">
-          <span class="live-dot" aria-hidden="true"></span>
+      <div class="nav-right">
+        <span class="privacy-chip" title="All files stay inside your browser tab">
+          <span class="status-dot" aria-hidden="true"></span>
           <span>0 bytes uploaded</span>
         </span>
-        <button id="btn-nav-tour" class="btn-nav btn-nav-ghost" type="button" aria-label="Open interactive guide">
-          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-          <span>Guide</span>
-        </button>
-        <a href="#workspace" class="btn-nav btn-nav-solid">Open studio</a>
+        <button id="btn-top-upload" class="btn btn-primary btn-sm" type="button">Upload files</button>
       </div>
     </div>
-    <nav class="mobile-quicknav" aria-label="Mobile sections">
-      <a href="#how-it-works">Steps</a>
-      <a href="#workspace">Audit studio</a>
-      <a href="#craft">Safety</a>
-      <a href="https://github.com/renxlice/bisik-ledger" target="_blank" rel="noopener">GitHub</a>
-    </nav>
   </header>
 
   <main>
-    <!-- HERO: OBSIDIAN-PINE TREASURY INSET + INTERACTIVE 3D FINANCIAL INTEGRITY VAULT -->
-    <section class="hero-inset-wrap">
-      <div class="container">
-        <div class="hero-inset" id="hero-inset">
-          <div class="hero-grid">
-            <div class="hero-copy">
-              <div class="eyebrow-row hero-anim" style="--ha: 40ms;">
-                <span class="eyebrow-rule" aria-hidden="true"></span>
-                <span>Educational financial disclosure tool · Not investment advice</span>
-              </div>
+    <!-- Open Architectural Split Hero (No dark box, calm space, 2 actions only) -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="hero-kicker">Educational financial verifier · Not investment advice</p>
+          <h1>Spot <span class="hl-cobalt">hidden</span> numbers before you trust a filing</h1>
+          <p class="hero-sub">Compare investor decks, ETF flyers, and personal budgets side by side against audited 10-K filings or bank CSVs. Everything runs privately inside your browser.</p>
+          <div class="hero-actions">
+            <a href="#app-window" id="btn-hero-start" class="btn btn-primary btn-lg">Try a sample check</a>
+            <button id="btn-hero-upload" class="btn btn-secondary btn-lg" type="button">Upload your files</button>
+          </div>
+        </div>
 
-              <h1 class="hero-anim" style="--ha: 110ms;">
-                Verify financial claims <em>before</em> you trust them.
-              </h1>
+        <div class="hero-visual">
+          <div class="prism-stage">
+            <div class="prism-header">
+              <span class="prism-title">Interactive 3D document stack</span>
+              <span id="prism-badge" class="prism-badge is-alert">4 mismatches</span>
+            </div>
+            <canvas id="vault-3d-canvas" aria-label="Interactive 3D document comparison stack showing draft claims linked to official filings"></canvas>
+            <div class="prism-footer">
+              <span>Drag to inspect 360°</span>
+              <span class="prism-legend">
+                <span class="pl-item"><i class="pl-dot is-red"></i>Claim</span>
+                <span class="pl-item"><i class="pl-dot is-blue"></i>L2 check</span>
+                <span class="pl-item"><i class="pl-dot is-green"></i>Official</span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
 
-              <p class="hero-lead hero-anim" style="--ha: 180ms;">
-                Compare investor decks against Form 10-K filings, ETF factsheets against statutory prospectuses, or monthly budgets against bank CSV statements locally in your browser. Calibrated L2 logistic risk scoring flags misleading gaps with zero cloud uploads.
-              </p>
+    <!-- Full-Width Apple / Mercury App-Shell Workspace -->
+    <section id="app-window" class="workspace-section">
+      <div class="container app-container">
+        <!-- Mobile Horizontal Sample Strip (Visible < 960px) -->
+        <div class="mobile-sample-bar" role="region" aria-label="Choose a sample check">
+          <button type="button" class="m-pill is-active" data-scenario="corporate">Company 10-K</button>
+          <button type="button" class="m-pill" data-scenario="etf">ETF Fees</button>
+          <button type="button" class="m-pill" data-scenario="cashflow">Bank CSV</button>
+          <button type="button" id="btn-mobile-upload" class="m-pill is-upload">+ Upload</button>
+        </div>
 
-              <div class="hero-cta-row hero-anim" style="--ha: 240ms;">
-                <a href="#workspace" class="btn btn-hero-light">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-                  <span>Try live audit studio</span>
-                </a>
-                <button id="btn-hero-upload" class="btn btn-hero-outline" type="button">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  <span>Upload local files</span>
+        <div class="app-shell">
+          <!-- Desktop Left Navigation Rail (256px) -->
+          <aside class="app-rail" aria-label="Workspace navigation">
+            <div class="rail-group">
+              <div class="rail-label">Sample checks</div>
+              <div class="rail-list" id="rail-scenarios">
+                <button id="btn-pack-corporate" type="button" class="rail-scenario is-active" data-scenario="corporate">
+                  <span class="rs-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8"/><path d="M8 17h5"/></svg>
+                  </span>
+                  <span class="rs-copy">
+                    <strong>Company deck vs. 10-K</strong>
+                    <small>Revenue, margins &amp; debt</small>
+                  </span>
+                </button>
+
+                <button id="btn-pack-etf" type="button" class="rail-scenario" data-scenario="etf">
+                  <span class="rs-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
+                  </span>
+                  <span class="rs-copy">
+                    <strong>ETF flyer vs. prospectus</strong>
+                    <small>Hidden fees &amp; drawdown</small>
+                  </span>
+                </button>
+
+                <button id="btn-pack-cashflow" type="button" class="rail-scenario" data-scenario="cashflow">
+                  <span class="rs-icon" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/></svg>
+                  </span>
+                  <span class="rs-copy">
+                    <strong>Budget vs. bank CSV</strong>
+                    <small>Monthly spend &amp; card APR</small>
+                  </span>
                 </button>
               </div>
 
-              <div class="hero-stat-strip hero-anim" style="--ha: 300ms;">
-                <div><strong id="hero-f1-stat">97.6%</strong><span>Held-out F1 (+25.3 pp vs. baseline)</span></div>
-                <div><strong>0.0%</strong><span>False positive rate on 19 traps</span></div>
-                <div><strong>0 bytes</strong><span>Sent to external servers</span></div>
-              </div>
+              <button id="btn-rail-upload" type="button" class="rail-upload-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                <span>Upload 2 to 5 files</span>
+              </button>
+              <p class="rail-upload-hint">.pdf, .pptx, .docx, .csv, .md</p>
+              <input id="file-input" type="file" multiple accept=".pdf,.pptx,.docx,.csv,.md,.txt" class="sr-only">
             </div>
 
-            <!-- Interactive Zero-Dependency 3D Financial Integrity Vault -->
-            <div class="vault3d-shell hero-anim" style="--ha: 190ms;">
-              <div class="vault3d-head">
-                <span class="vault3d-title">3D Disclosure Reconciliation Vault</span>
-                <span class="vault3d-score is-warn" id="vault3d-badge">Integrity 28/100</span>
-              </div>
-              <div class="vault3d-stage">
-                <canvas id="vault-3d-canvas" aria-label="Interactive 3D visualization comparing marketing deck, ML risk matrix, and audited filing"></canvas>
-                <span class="vault3d-hint">Drag to rotate 360° · Live synced to studio</span>
-              </div>
-              <div class="vault3d-legend">
-                <span><i class="dot-crim"></i> Disputed claim</span>
-                <span><i class="dot-brass"></i> L2 ML Risk Matrix</span>
-                <span><i class="dot-em"></i> Audited ground truth</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Supported Financial File Dock -->
-          <div class="hero-format-dock hero-anim" style="--ha: 340ms;">
-            <span class="dock-label">Parsed 100% locally in browser</span>
-            <div class="dock-items">
-              <span class="dock-tile">.pptx Investor Decks</span>
-              <span class="dock-tile">.pdf 10-K &amp; Prospectuses</span>
-              <span class="dock-tile">.docx Financial Charts</span>
-              <span class="dock-tile">.csv Bank Statements</span>
-              <span class="dock-tile">L2 Logistic ML Lab</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- QUIET 3-STEP BEGINNER ORIENTATION -->
-    <section class="journey-section" id="how-it-works">
-      <div class="container">
-        <div class="section-head" data-reveal>
-          <h2>How Bisik Ledger works in 3 plain steps</h2>
-          <p>Built so first-time investors, students, and analysts can spot hidden numbers immediately with zero financial jargon barriers.</p>
-        </div>
-
-        <div class="journey-grid">
-          <article class="journey-step" data-reveal style="--rd: 40ms;">
-            <div class="js-num">01</div>
-            <h3>Pick a real financial case or drop files</h3>
-            <p>Explore Corporate 10-K vs. Investor Deck, ETF Prospectus fees, or Personal Cashflow CSV right away, or upload 2 to 5 local documents.</p>
-          </article>
-          <article class="journey-step" data-reveal style="--rd: 120ms;">
-            <div class="js-num">02</div>
-            <h3>Inspect ML risk scores &amp; fee drag</h3>
-            <p>Compare marketing claims against audited filings side by side, see exact feature weights behind each risk score, and model long-term fee drag.</p>
-          </article>
-          <article class="journey-step" data-reveal style="--rd: 200ms;">
-            <div class="js-num">03</div>
-            <h3>Verify baselines, limits &amp; export</h3>
-            <p>Run the reproducible 40-case held-out benchmark against 2 baselines, review honest failure boundaries, and export your due diligence checklist.</p>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- MAIN INTERACTIVE STUDIO -->
-    <section class="studio-section" id="workspace">
-      <div class="container">
-        <div class="studio-frame" id="studio-frame">
-          <!-- Full-Studio Magnetic Drop Overlay -->
-          <div class="studio-drop-overlay" id="studio-drop-overlay" aria-hidden="true">
-            <div class="sdo-card">
-              <strong>Drop 2 to 5 local financial documents</strong>
-              <span>.pptx · .pdf · .docx · .csv · .md · .txt (0 bytes uploaded)</span>
-            </div>
-          </div>
-
-          <!-- Unified Quiet Studio Topbar -->
-          <div class="studio-topbar" id="studio-intake">
-            <div class="st-left">
-              <div class="scenario-switcher" role="group" aria-label="Financial dataset selector">
-                <button id="btn-pack-corporate" class="sw-btn is-active" type="button">Corporate 10-K</button>
-                <button id="btn-pack-etf" class="sw-btn" type="button">ETF Prospectus</button>
-                <button id="btn-pack-cashflow" class="sw-btn" type="button">Personal Cashflow</button>
-                <label class="sw-btn sw-upload" id="drop-zone" for="file-input" title="Upload 2 to 5 local financial files">
-                  <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
-                  <span>Upload files</span>
-                  <input id="file-input" type="file" accept=".pptx,.pdf,.docx,.csv,.txt,.md" multiple hidden />
-                </label>
-              </div>
-              <div class="st-files-row" id="vault-files"></div>
-              <div id="upload-status" class="upload-status" role="status" aria-live="polite"></div>
+            <div class="rail-group">
+              <div class="rail-label">Views</div>
+              <nav class="rail-nav" aria-label="Workspace views">
+                <button type="button" class="rail-nav-item is-active" data-view="findings">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+                  <span class="rn-label">Findings</span>
+                  <span id="nav-count-findings" class="rn-meta">4</span>
+                </button>
+                <button type="button" class="rail-nav-item" data-view="fees">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                  <span class="rn-label">Fee calculator</span>
+                  <span id="nav-meta-fees" class="rn-meta">-$2,905</span>
+                </button>
+                <button type="button" class="rail-nav-item" data-view="accuracy">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+                  <span class="rn-label">AI accuracy</span>
+                  <span id="nav-meta-f1" class="rn-meta">97.6%</span>
+                </button>
+                <button type="button" class="rail-nav-item" data-view="export">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                  <span class="rn-label">Export &amp; limits</span>
+                </button>
+              </nav>
             </div>
 
-            <!-- Single Compact Financial Integrity Ring -->
-            <div class="st-readiness" id="vault-strip">
-              <div class="ring-wrap" id="readiness-ring-wrap" title="Financial Integrity Score reflects unresolved discrepancies and uncited headline claims">
-                <svg class="readiness-svg" viewBox="0 0 72 72" aria-hidden="true">
-                  <circle class="ring-track" cx="36" cy="36" r="30" />
-                  <circle class="ring-progress" id="ring-progress" cx="36" cy="36" r="30" stroke-dasharray="188.5" stroke-dashoffset="188.5" />
-                </svg>
-                <span class="ring-val" id="ring-val">28</span>
-              </div>
-              <div class="st-readiness-copy">
-                <span class="vault-readiness-status" id="vault-readiness-status">4 disclosures need verification</span>
-                <span class="st-readiness-meta" id="vault-metrics">2 files · 0.4 ms local audit</span>
-              </div>
+            <div class="rail-footer">
+              <button id="btn-rail-guide" type="button" class="rail-guide-btn">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                <span>Quick tour</span>
+              </button>
+              <div class="rail-privacy">Runs locally · Zero cloud API</div>
             </div>
-          </div>
+          </aside>
 
-          <!-- Sliding Segmented Tabs -->
-          <div class="tabs" id="workspace-tabs" role="tablist" aria-label="Bisik Ledger views">
-            <div class="tab-indicator" id="tab-indicator" aria-hidden="true"></div>
-            <button class="tab active" data-tab="audit" role="tab" aria-selected="true" type="button">
-              <span class="tab-lbl-full">1. Disclosure &amp; Fee Audit</span>
-              <span class="tab-lbl-short">1. Audit</span>
-              <span id="badge-conflicts" class="tab-count">4</span>
-            </button>
-            <button class="tab" data-tab="eval" role="tab" aria-selected="false" type="button">
-              <span class="tab-lbl-full">2. AI Model Lab &amp; Baselines</span>
-              <span class="tab-lbl-short">2. ML Lab</span>
-              <span id="badge-f1" class="tab-count">97.6%</span>
-            </button>
-            <button class="tab" data-tab="export" role="tab" aria-selected="false" type="button">
-              <span class="tab-lbl-full">3. Limits, Venture &amp; Export</span>
-              <span class="tab-lbl-short">3. Export</span>
-            </button>
-          </div>
-
-          <!-- Shimmer Skeleton Loader Overlay (Tactile transition on pack switch / file parse) -->
-          <div id="studio-skeleton" class="studio-skeleton hidden" aria-hidden="true">
-            <div class="sk-grid">
-              <div class="sk-col">
-                <div class="sk-bar sk-h40"></div>
-                <div class="sk-bar sk-h68"></div>
-                <div class="sk-bar sk-h68"></div>
-                <div class="sk-bar sk-h68"></div>
-              </div>
-              <div class="sk-col">
-                <div class="sk-bar sk-h40 sk-w60"></div>
-                <div class="sk-two">
-                  <div class="sk-bar sk-h160"></div>
-                  <div class="sk-bar sk-h160"></div>
+          <!-- Fluid Main Workspace Stage -->
+          <div class="app-stage" id="dropzone">
+            <!-- Persistent Context Bar -->
+            <div class="stage-topbar">
+              <div class="stage-context">
+                <div class="stage-title-row">
+                  <h2 id="stage-title">Company deck vs. audited 10-K</h2>
+                  <button id="btn-clear-uploads" type="button" class="text-btn hidden">Reset to sample</button>
                 </div>
-                <div class="sk-bar sk-h96"></div>
+                <div id="loaded-files-row" class="file-pills"></div>
+              </div>
+
+              <div class="stage-progress-box">
+                <div class="sp-top">
+                  <span id="sp-label">0 of 4 verified</span>
+                  <span id="sp-score" class="sp-mono">19/100</span>
+                </div>
+                <div class="sp-track" aria-hidden="true">
+                  <div id="sp-fill" class="sp-fill"></div>
+                </div>
               </div>
             </div>
-          </div>
 
-          <!-- TAB 1: MASTER-DETAIL FINANCIAL DISCLOSURE PROOFREADER -->
-          <section id="panel-audit" class="panel active" role="tabpanel">
-            <div class="audit-workbench" id="audit-workbench">
-              <aside class="ledger-sidebar" aria-label="Financial discrepancies ledger">
-                <div class="ledger-filters" role="group" aria-label="Filter items">
-                  <button class="lf-btn is-active" data-queue-view="conflicts" type="button">
-                    Discrepancies <span id="qf-conflicts-count" class="lf-count">4</span>
-                  </button>
-                  <button class="lf-btn" data-queue-view="flags" type="button">
-                    Red flags <span id="qf-flags-count" class="lf-count">2</span>
-                  </button>
+            <!-- Shimmer Skeleton Loader (shown smoothly when switching scenarios / evaluating) -->
+            <div id="stage-skeleton" class="stage-skeleton hidden" aria-hidden="true">
+              <div class="sk-stats">
+                <div class="sk-bar sk-h72"></div>
+                <div class="sk-bar sk-h72"></div>
+                <div class="sk-bar sk-h72"></div>
+              </div>
+              <div class="sk-split">
+                <div class="sk-col">
+                  <div class="sk-bar sk-h56"></div>
+                  <div class="sk-bar sk-h56"></div>
+                  <div class="sk-bar sk-h56"></div>
                 </div>
-                <div id="ledger-items" class="ledger-items"></div>
-                <div id="ledger-footer" class="ledger-footer"></div>
-              </aside>
-
-              <div class="proof-stage" id="proof-stage" aria-live="polite"></div>
+                <div class="sk-col">
+                  <div class="sk-bar sk-h40 sk-w60"></div>
+                  <div class="sk-two">
+                    <div class="sk-bar sk-h140"></div>
+                    <div class="sk-bar sk-h140"></div>
+                  </div>
+                  <div class="sk-bar sk-h56"></div>
+                </div>
+              </div>
             </div>
 
-            <!-- Interactive Educational Compound Fee Drag Simulator (visible in ETF scenario or toggleable) -->
-            <div id="fee-sim-wrap" class="fee-sim-card hidden">
-              <div class="fee-sim-head">
+            <!-- VIEW 1: FINDINGS (Zero-Jargon Master-Detail Verification) -->
+            <section id="view-findings" class="stage-view is-active" aria-label="Findings">
+              <div id="helper-strip" class="helper-strip">
+                <span><strong>How to read this:</strong> Pick any flagged row below, compare the sales claim against the official filing, then click <strong>Record verified value</strong>.</span>
+                <button id="btn-dismiss-helper" type="button" class="helper-close" aria-label="Dismiss tip">Got it</button>
+              </div>
+
+              <!-- 3 Compact Stat Cards (Numbers + labels only, tabular-nums) -->
+              <div class="stat-row">
+                <div class="stat-card">
+                  <span class="sc-label">Mismatches found</span>
+                  <strong id="stat-mismatches" class="sc-val">4</strong>
+                  <span id="stat-mismatches-sub" class="sc-sub">3 numeric · 1 risk flip</span>
+                </div>
+                <div class="stat-card">
+                  <span class="sc-label">Largest gap</span>
+                  <strong id="stat-largest" class="sc-val is-alert">14.4 pp</strong>
+                  <span id="stat-largest-sub" class="sc-sub">42.5% vs. 28.1%</span>
+                </div>
+                <div class="stat-card">
+                  <span class="sc-label">Local audit speed</span>
+                  <strong id="stat-speed" class="sc-val">0.3 ms</strong>
+                  <span class="sc-sub">0 bytes sent to cloud</span>
+                </div>
+              </div>
+
+              <!-- Master-Detail Findings Inspector -->
+              <div class="findings-split">
+                <div class="findings-list-col">
+                  <div class="list-tabs" role="tablist">
+                    <button id="filter-mismatches" type="button" class="lt-btn is-active" role="tab" aria-selected="true">
+                      Mismatches <span id="lt-mismatch-count" class="lt-num">4</span>
+                    </button>
+                    <button id="filter-redflags" type="button" class="lt-btn" role="tab" aria-selected="false">
+                      Red flags <span id="lt-flag-count" class="lt-num">2</span>
+                    </button>
+                  </div>
+                  <div id="findings-list" class="findings-list" role="listbox" aria-label="Flagged items"></div>
+                  <div id="findings-list-footer" class="list-footer"></div>
+                </div>
+
+                <div id="finding-detail" class="finding-detail" aria-live="polite"></div>
+              </div>
+            </section>
+
+            <!-- VIEW 2: COMPOUND FEE CALCULATOR (Always accessible!) -->
+            <section id="view-fees" class="stage-view" aria-label="Compound fee calculator">
+              <div class="view-head">
                 <div>
-                  <span class="fs-kicker">Interactive educational math · Not a return forecast</span>
-                  <h3>Long-Term Hidden Fee Drag Illustration</h3>
+                  <h3>Compound fee impact calculator</h3>
+                  <p id="fee-subtitle" class="view-sub">Pure compounding math illustrating how a hidden expense ratio gap affects a hypothetical balance over time. Not a return forecast.</p>
                 </div>
-                <div class="fs-callout" id="fs-drag-callout">+$0 fee drag</div>
+                <div id="fee-drag-callout" class="fee-callout">-$2,905 lost to hidden fees</div>
               </div>
 
-              <div class="fee-sim-grid">
-                <div class="fs-controls">
-                  <label class="fs-slider">
-                    <span>Hypothetical starting amount <strong id="fs-val-principal">$10,000</strong></span>
-                    <input id="fs-input-principal" type="range" min="1000" max="100000" step="1000" value="10000" />
+              <div class="fee-layout">
+                <div class="fee-chart-card">
+                  <div class="fc-legend">
+                    <span><i class="fc-swatch is-dashed"></i><span id="fc-leg-a">Headline 0.35% fee</span></span>
+                    <span><i class="fc-swatch is-solid"></i><span id="fc-leg-b">Official 1.18% fee</span></span>
+                  </div>
+                  <svg id="fee-drag-svg" viewBox="0 0 600 280" role="img" aria-label="Compound balance comparison between headline fee and audited fee"></svg>
+                </div>
+
+                <div class="fee-controls-card">
+                  <label class="slider-field">
+                    <span class="sf-top"><span>Starting amount</span><strong id="lbl-principal">$10,000</strong></span>
+                    <input id="sl-principal" type="range" min="1000" max="100000" step="1000" value="10000">
                   </label>
-                  <label class="fs-slider">
-                    <span>Holding horizon <strong id="fs-val-years">15 years</strong></span>
-                    <input id="fs-input-years" type="range" min="5" max="30" step="1" value="15" />
+                  <label class="slider-field">
+                    <span class="sf-top"><span>Time horizon</span><strong id="lbl-years">15 years</strong></span>
+                    <input id="sl-years" type="range" min="3" max="30" step="1" value="15">
                   </label>
-                  <label class="fs-slider">
-                    <span>Hypothetical constant gross rate <strong id="fs-val-rate">7.0% / yr</strong></span>
-                    <input id="fs-input-rate" type="range" min="3" max="10" step="0.5" value="7" />
+                  <label class="slider-field">
+                    <span class="sf-top"><span>Assumed gross rate</span><strong id="lbl-growth">7.0% / yr</strong></span>
+                    <input id="sl-growth" type="range" min="2" max="12" step="0.5" value="7">
                   </label>
-                  <p class="fs-note" id="fs-explain-note">
-                    Illustrates mathematical compounding difference between the marketing headline fee and the audited prospectus total expense ratio at a fixed hypothetical gross rate. Real markets fluctuate and carry risk of principal loss.
-                  </p>
+                  <div class="fee-summary-box">
+                    <div class="fs-row"><span>Ending balance (headline fee)</span><strong id="fee-end-headline">$26,267</strong></div>
+                    <div class="fs-row"><span>Ending balance (official fee)</span><strong id="fee-end-audited">$23,362</strong></div>
+                    <div class="fs-row is-total"><span>Cumulative fee drag</span><strong id="fee-end-diff">-$2,905</strong></div>
+                  </div>
+                  <p id="fee-math-note" class="fee-disclaimer"></p>
                 </div>
-                <div class="fs-chart-wrap">
-                  <svg id="fee-drag-svg" viewBox="0 0 540 220" role="img" aria-label="Compound fee drag comparison chart"></svg>
+              </div>
+            </section>
+
+            <!-- VIEW 3: REPRODUCIBLE AI ACCURACY & BASELINES -->
+            <section id="view-accuracy" class="stage-view" aria-label="AI model evaluation">
+              <div class="view-head">
+                <div>
+                  <h3>Reproducible AI evaluation vs. baselines</h3>
+                  <p class="view-sub">L2-regularized Logistic Regression trained from scratch on 40 synthetic filings and tested on 40 held-out cases (FY2021 to FY2026). Identical to running npm run evaluate locally.</p>
+                </div>
+                <button id="btn-rerun-eval" type="button" class="btn btn-secondary btn-sm">Re-run benchmark</button>
+              </div>
+
+              <div id="eval-kpis" class="eval-kpis"></div>
+
+              <div class="eval-layout">
+                <div class="eval-card">
+                  <h4>Head-to-head held-out test comparison (n = 40)</h4>
+                  <div id="eval-bars" class="eval-bars"></div>
+                  <div class="table-wrap">
+                    <table class="data-table">
+                      <thead>
+                        <tr><th>Method</th><th>Prec.</th><th>Recall</th><th>F1</th><th>FPR</th><th>Brier</th></tr>
+                      </thead>
+                      <tbody id="eval-table-body"></tbody>
+                    </table>
+                  </div>
+                </div>
+
+                <div class="eval-card">
+                  <h4>Confusion matrix &amp; learned L2 weights</h4>
+                  <div id="eval-cm" class="eval-cm"></div>
+                  <div id="eval-weights" class="eval-weights"></div>
                 </div>
               </div>
-            </div>
-          </section>
 
-          <!-- TAB 2: AI MODEL LAB & REPRODUCIBLE BASELINE EVALUATION -->
-          <section id="panel-eval" class="panel" role="tabpanel">
-            <div class="eval-head">
-              <div>
-                <h2>Reproducible ML Evaluation vs. Baselines</h2>
-                <p class="panel-sub">L2-regularized Logistic Risk Classifier trained from scratch on 40 synthetic filings and evaluated on 40 held-out test pairs (FY2021-FY2026). Reproducible identically via <code>npm run evaluate</code>.</p>
-              </div>
-              <button id="btn-rerun-eval" class="btn btn-primary" type="button">Re-run live evaluation</button>
-            </div>
+              <div id="eval-error-box" class="error-analysis-box"></div>
+            </section>
 
-            <div class="eval-kpis" id="eval-kpis"></div>
-
-            <div class="eval-grid">
-              <div class="eval-card">
-                <h3>Head-to-Head Held-Out Test Comparison (n = 40)</h3>
-                <div id="eval-bars" class="eval-bars"></div>
-                <div id="eval-table-wrap" class="eval-table-wrap"></div>
-              </div>
-
-              <div class="eval-card">
-                <h3>Trained L2 Feature Weights &amp; Confusion Matrix</h3>
-                <div id="eval-cm" class="eval-cm"></div>
-                <div id="eval-weights" class="eval-weights"></div>
-              </div>
-            </div>
-
-            <div class="eval-error-card" id="eval-error-box"></div>
-          </section>
-
-          <!-- TAB 3: LIMITATIONS, VENTURE VIABILITY & 4-WAY EXPORT -->
-          <section id="panel-export" class="panel" role="tabpanel">
-            <div class="eval-head" id="export-panel-head">
-              <div>
-                <h2>Export Diligence Checklist, Anki Deck &amp; Reconciled Ledger</h2>
-                <p class="panel-sub">All 4 exports stay aligned with every reconciliation you apply. Always verify numbers with primary regulatory filings.</p>
-              </div>
-              <div class="export-btns">
-                <button id="btn-dl-md" class="btn btn-primary" type="button">Due diligence (.md)</button>
-                <button id="btn-dl-anki" class="btn btn-secondary" type="button">Anki literacy (.csv)</button>
-                <button id="btn-dl-patch" class="btn btn-secondary" type="button">Reconciled ledger (.md)</button>
-                <button id="btn-dl-json" class="btn btn-ghost" type="button">Audit + ML JSON</button>
-              </div>
-            </div>
-
-            <div class="export-grid">
-              <div class="export-card">
-                <div class="ec-head">
-                  <span>Due Diligence &amp; Verification Checklist (Markdown)</span>
-                  <button class="btn btn-secondary btn-xs btn-copy" data-copy-target="preview-md" type="button">Copy</button>
+            <!-- VIEW 4: EXPORT, FAILURE LIMITS & VENTURE -->
+            <section id="view-export" class="stage-view" aria-label="Export and limitations">
+              <div class="view-head">
+                <div>
+                  <h3>Export verified report &amp; review system limits</h3>
+                  <p class="view-sub">Every download updates live with the numbers you verified. Always double-check figures against primary filings.</p>
                 </div>
-                <pre id="preview-md" class="code-box"></pre>
-              </div>
-              <div class="export-card">
-                <div class="ec-head">
-                  <span>Financial Literacy Flashcards (Anki UTF-8 CSV)</span>
-                  <button class="btn btn-secondary btn-xs btn-copy" data-copy-target="preview-csv" type="button">Copy</button>
+                <div class="export-actions">
+                  <button id="btn-dl-checklist" type="button" class="btn btn-primary btn-sm">Checklist (.md)</button>
+                  <button id="btn-dl-anki" type="button" class="btn btn-secondary btn-sm">Anki (.csv)</button>
+                  <button id="btn-dl-reconciled" type="button" class="btn btn-secondary btn-sm">Verified (.md)</button>
+                  <button id="btn-dl-json" type="button" class="btn btn-secondary btn-sm">Full JSON</button>
                 </div>
-                <pre id="preview-csv" class="code-box"></pre>
-              </div>
-            </div>
-
-            <!-- Required Limitations, Failure Modes & Verification Panel -->
-            <div class="limits-grid">
-              <div class="limit-card">
-                <span class="lc-kicker">Honest engineering boundaries</span>
-                <h3>Where Bisik Ledger Can Fail &amp; What to Verify</h3>
-                <ul class="limit-list">
-                  <li><strong>Scanned non-OCR PDFs:</strong> Image-only financial tables cannot be read locally without OCR; verify scanned statements manually.</li>
-                  <li><strong>Non-standard euphemisms (seen in Test TE21):</strong> When two documents use completely disjoint labels ("carrying charge" vs. "servicing assessment"), lexical/TF-IDF recall can miss subtle gaps.</li>
-                  <li><strong>Currency &amp; fiscal calendar shifts:</strong> FX restatements (USD vs. EUR/IDR) or fiscal-to-calendar year changes require manual accounting review.</li>
-                  <li><strong>Complex footnotes &amp; derivatives:</strong> Convertible debt triggers, off-balance-sheet leases, and wash-sale tax rules must be verified directly in SEC EDGAR, official prospectuses, or with a licensed advisor.</li>
-                </ul>
               </div>
 
-              <div class="limit-card is-venture">
-                <span class="lc-kicker">Venture &amp; sustainability canvas</span>
-                <h3>Why Zero-Backend Local AI Scales Sustainably</h3>
-                <ul class="limit-list">
-                  <li><strong>Target Users:</strong> Retail investors reviewing ETFs/10-Ks, university finance students learning disclosure analysis, and compliance teams pre-checking investor decks.</li>
-                  <li><strong>Zero Marginal Server Cost:</strong> Static CDN + browser-local ML/parsing eliminates per-token LLM burn and privacy liabilities for sensitive financial records.</li>
-                  <li><strong>Monetization Path:</strong> Free forever for individuals and students; B2B institutional pre-flight compliance plugin and university finance lab licensing.</li>
-                  <li><strong>Strict Safety Guardrail:</strong> Educational disclosure analysis only; never connects to brokerage accounts, never promises returns, and never gives personalized buy/sell advice.</li>
-                </ul>
+              <div class="export-preview-grid">
+                <div class="preview-card">
+                  <div class="pc-head">
+                    <span>Due diligence checklist (Markdown)</span>
+                    <button id="btn-copy-checklist" type="button" class="text-btn">Copy</button>
+                  </div>
+                  <pre id="preview-checklist" class="code-preview"></pre>
+                </div>
+                <div class="preview-card">
+                  <div class="pc-head">
+                    <span>Financial literacy flashcards (Anki CSV)</span>
+                    <button id="btn-copy-anki" type="button" class="text-btn">Copy</button>
+                  </div>
+                  <pre id="preview-anki" class="code-preview"></pre>
+                </div>
               </div>
-            </div>
-          </section>
+
+              <div class="limits-grid">
+                <article class="info-card is-limit">
+                  <h4>Where Bisik Ledger can fail &amp; what to verify</h4>
+                  <ul class="clean-list">
+                    <li><strong>Scanned image PDFs:</strong> Image-only scans without selectable text cannot be read locally without OCR. Check scanned statements manually.</li>
+                    <li><strong>Novel financial euphemisms (Observed error TE21):</strong> When two files use completely disjoint labels ("carrying charge" vs. "servicing assessment"), lexical matching can miss subtle gaps.</li>
+                    <li><strong>Currency &amp; fiscal calendar shifts:</strong> Multi-currency conversions (USD vs. EUR/IDR) and fiscal year-end restatements require manual accounting review.</li>
+                    <li><strong>Complex legal footnotes:</strong> Debt covenants, leases, derivatives, and tax rules must be confirmed directly on SEC EDGAR or with a licensed professional.</li>
+                  </ul>
+                </article>
+
+                <article class="info-card">
+                  <h4>Why zero-backend local AI scales sustainably</h4>
+                  <ul class="clean-list">
+                    <li><strong>Zero marginal cloud cost:</strong> Parsing, TF-IDF matching, and L2 scoring run in static client code with zero LLM token bills or server privacy liabilities.</li>
+                    <li><strong>Free for individuals &amp; students:</strong> Retail investors and university finance labs can audit unlimited disclosures offline at zero cost.</li>
+                    <li><strong>Institutional path:</strong> Extensible as a pre-flight compliance verifier for investor relations and advisory teams keeping sensitive drafts on-device.</li>
+                    <li><strong>Strict non-advisory guardrail:</strong> Educational disclosure analysis only. Never connects to brokerage accounts, promises returns, or gives buy/sell advice.</li>
+                  </ul>
+                </article>
+              </div>
+            </section>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- BRAND CRAFT, LOGO GEOMETRY & ATTRIBUTION SECTION -->
-    <section class="craft-section" id="craft">
+    <!-- Calm 3-Row Editorial Hairline "How it works" (Zero card-grid slop) -->
+    <section id="how-it-works" class="editorial-rows">
       <div class="container">
-        <div class="craft-card" data-reveal>
-          <div class="craft-emblem">
-            <svg viewBox="0 0 128 128" fill="none" aria-label="Bisik Ledger geometric logo mark">
-              <rect x="4" y="4" width="120" height="120" rx="28" fill="#0D231D"/>
-              <rect x="10" y="10" width="108" height="108" rx="22" stroke="#D6A84F" stroke-opacity="0.38" stroke-width="1.5"/>
-              <path d="M36 28 L36 100" stroke="#F6F3EC" stroke-width="9.5" stroke-linecap="round"/>
-              <path d="M51 34 L73 34 C86 34 93 41 93 50 C93 59 86 64 74 64 L51 64" stroke="#F6F3EC" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <path d="M51 64 L76 64 C90 64 98 72 98 83 C98 94 89 100 75 100 L51 100" stroke="#D6A84F" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
-              <polygon points="56,64 64,56 72,64 64,72" fill="#22A06B"/>
-            </svg>
-          </div>
-          <div class="craft-copy">
-            <span class="craft-kicker">Brand identity · Attribution · Privacy architecture</span>
-            <h2>The Folded Balance Ledger Mark</h2>
-            <p>
-              Our custom geometric monogram unites a ledger spine, dual ivory-and-brass balance bowls comparing marketing claims against audited filings, and a central emerald verification fulcrum. Every dataset included here is 100% synthetic (modeled on public SEC Reg G / Item 10(e) and statutory prospectus structures, zero personal PII). Open-source client-side libraries: <code>JSZip 3.10.1</code> (MIT, SHA-512 SRI verified) and <code>PDF.js 4.8.69</code> (Apache-2.0) loaded only on local file upload, plus self-hosted <code>Instrument Serif</code>, <code>Instrument Sans</code>, and <code>JetBrains Mono</code> (OFL).
-            </p>
-          </div>
+        <div class="er-header">
+          <h2>How it works</h2>
+          <p>Three quiet steps, zero accounts, zero files leaving your device</p>
+        </div>
+
+        <div class="er-row">
+          <span class="er-num">01</span>
+          <h3>Open a sample or drop your files</h3>
+          <p>Load any built-in synthetic pair or drop 2 to 5 local .pptx decks, .pdf filings, .docx charts, or .csv bank statements. Parsing happens inside your browser tab.</p>
+        </div>
+
+        <div class="er-row">
+          <span class="er-num">02</span>
+          <h3>Read plain-English mismatches</h3>
+          <p>Bisik Ledger aligns matching metrics across documents, ignores harmless cross-year comparisons, and explains every gap beside the original page and table citation.</p>
+        </div>
+
+        <div class="er-row">
+          <span class="er-num">03</span>
+          <h3>Verify numbers &amp; export evidence</h3>
+          <p>Record audited figures in one click, inspect multi-year compound fee drag, or export a due-diligence checklist and Anki deck to study before deciding.</p>
         </div>
       </div>
     </section>
@@ -415,40 +420,59 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>Bisik Ledger · Educational Financial Disclosure &amp; Risk Auditor (Not Investment Advice)</span>
-      <span>MIT License · 0 bytes uploaded · <a href="https://github.com/renxlice/bisik-ledger" target="_blank" rel="noopener">github.com/renxlice/bisik-ledger</a></span>
+      <div class="footer-brand">
+        <img src="./assets/logo-mark.svg" width="20" height="20" alt="">
+        <span>Bisik Ledger · MIT Open Source</span>
+      </div>
+      <p>Educational financial disclosure tool only. Not personalized investment advice and makes no return guarantees.</p>
     </div>
   </footer>
 
-  <!-- Interactive 5-Step Spotlight Guided Tour -->
+  <!-- Native-Style Mobile Bottom Tab Bar (< 960px) -->
+  <nav class="mobile-bottom-nav" aria-label="Mobile workspace tabs">
+    <button type="button" class="mbn-item is-active" data-view="findings">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+      <span>Findings</span>
+    </button>
+    <button type="button" class="mbn-item" data-view="fees">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+      <span>Fees</span>
+    </button>
+    <button type="button" class="mbn-item" data-view="accuracy">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+      <span>AI Lab</span>
+    </button>
+    <button type="button" class="mbn-item" data-view="export">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+      <span>Export</span>
+    </button>
+  </nav>
+
+  <!-- Optional 4-Step Spotlight Tour (Triggered explicitly by Quick tour button) -->
   <div id="tour-backdrop" class="tour-backdrop hidden" aria-hidden="true"></div>
   <div id="tour-spotlight" class="tour-spotlight hidden" aria-hidden="true"></div>
-  <aside id="tour-card" class="tour-card hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
+  <div id="tour-card" class="tour-card hidden" role="dialog" aria-modal="true" aria-labelledby="tour-title">
     <div class="tour-top">
-      <span id="tour-step-pill" class="tour-step-pill">Step 1 of 5</span>
-      <button id="tour-close" class="tour-close" type="button" aria-label="Close guide">&times;</button>
+      <span id="tour-step-pill" class="tour-step-pill">Step 1 of 4</span>
+      <button id="tour-close" type="button" class="tour-close" aria-label="Close tour">&times;</button>
     </div>
-    <h3 id="tour-title">Explore real financial cases</h3>
-    <p id="tour-body"></p>
+    <h3 id="tour-title">Pick any document pair</h3>
+    <p id="tour-desc"></p>
     <div class="tour-progress"><span id="tour-progress-fill"></span></div>
     <div class="tour-actions">
-      <button id="tour-skip" class="btn btn-ghost btn-xs" type="button">Skip</button>
-      <div class="tour-nav-btns">
-        <button id="tour-prev" class="btn btn-secondary btn-xs" type="button">Back</button>
-        <button id="tour-next" class="btn btn-primary btn-xs" type="button">Next step</button>
+      <button id="tour-skip" type="button" class="text-btn">Skip</button>
+      <div class="tour-nav">
+        <button id="tour-prev" type="button" class="btn btn-secondary btn-sm">Back</button>
+        <button id="tour-next" type="button" class="btn btn-primary btn-sm">Next</button>
       </div>
     </div>
-  </aside>
+  </div>
 
+  <!-- Quiet Toast Shelf -->
   <div id="toast-shelf" class="toast-shelf" role="status" aria-live="polite"></div>
 
-  <script
-    src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"
-    integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg=="
-    crossorigin="anonymous"
-    referrerpolicy="no-referrer"
-    defer
-  ></script>
+  <!-- Integrity-Pinned Local ZIP Parser -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
   <script type="module" src="./app.js"></script>
 </body>
 </html>

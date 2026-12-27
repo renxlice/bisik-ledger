@@ -71,6 +71,6 @@ npx serve .
 ## Attribution & Security
 
 - **Datasets:** 100% synthetic educational scenarios and 80-case benchmark authored specifically for this project (modeled on public SEC Investor Alerts, Regulation G / Item 10(e) disclosure patterns, and statutory ETF fee table structures; no private financial credentials or PII).
-- **Client-Side Libraries:** `JSZip 3.10.1` (MIT, loaded with verified SHA-512 Subresource Integrity) and `PDF.js 4.8.69` (Apache-2.0, loaded on demand for local PDF uploads with CDN failover).
-- **Typography:** Self-hosted `Instrument Serif`, `Instrument Sans`, and `JetBrains Mono` (SIL Open Font License 1.1).
+- **Client-Side Libraries:** `JSZip 3.10.1` (MIT, loaded with verified SHA-512 Subresource Integrity) and `PDF.js 4.4.168` (Apache-2.0, loaded on demand for local PDF uploads).
+- **Typography:** Self-hosted `Instrument Sans` and `JetBrains Mono` (SIL Open Font License 1.1).
 - **Security Hardening:** Strict Content Security Policy (CSP), binary magic-byte header validation, 20 MB per-file and 35 MB ZIP-bomb ceilings, OWASP HTML output encoding, offline-first Service Worker (`sw.js`), and zero backend telemetry.
