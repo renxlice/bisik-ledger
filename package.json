@@ -1,0 +1,14 @@
+{
+  "name": "bisik-ledger",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Local-first AI financial disclosure, fee drag, and cashflow contradiction auditor with calibrated logistic risk scoring and reproducible baseline evaluation.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test test/ledger.test.mjs",
+    "evaluate": "node scripts/evaluate.mjs"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

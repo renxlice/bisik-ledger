@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#0D231D"/>
+  <rect x="10" y="10" width="108" height="108" rx="22" stroke="#D6A84F" stroke-opacity="0.32" stroke-width="1.5"/>
+  <!-- Architectural Ledger Spine -->
+  <path d="M36 28 L36 100" stroke="#F6F3EC" stroke-width="9.5" stroke-linecap="round"/>
+  <!-- Upper & Lower Folded Balance Bowls forming the Bisik Ledger "B" -->
+  <path d="M51 34 L73 34 C86 34 93 41 93 50 C93 59 86 64 74 64 L51 64" stroke="#F6F3EC" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 64 L76 64 C90 64 98 72 98 83 C98 94 89 100 75 100 L51 100" stroke="#D6A84F" stroke-width="8.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Precision Fulcrum Verification Diamond -->
+  <polygon points="56,64 64,56 72,64 64,72" fill="#22A06B"/>
+</svg>
