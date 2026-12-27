@@ -1,4 +1,4 @@
-const CACHE_NAME = "bisik-ledger-v3";
+const CACHE_NAME = "bisik-ledger-v4";
 const CORE_ASSETS = [
   "./",
   "./index.html",
@@ -9,6 +9,7 @@ const CORE_ASSETS = [
   "./assets/fonts/instrument-serif-italic.woff2",
   "./assets/fonts/instrument-sans-latin.woff2",
   "./assets/fonts/jetbrains-mono-latin.woff2",
+  "./src/ai/local-financial-analyst.mjs",
   "./src/auditor/financial-auditor.mjs",
   "./src/data/financial-scenarios.mjs",
   "./src/data/benchmark-dataset.mjs",

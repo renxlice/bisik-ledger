@@ -20,6 +20,11 @@ import {
 import { runReproducibleEvaluation } from "./src/ml/evaluator.mjs";
 import { getTrainedRiskModel, scoreConflictWithModel } from "./src/ml/financial-risk-model.mjs";
 import {
+  buildDecisionBrief,
+  buildSuggestedPrompts,
+  askLocalFinancialAnalyst
+} from "./src/ai/local-financial-analyst.mjs";
+import {
   buildDiligenceChecklistMarkdown,
   buildFinancialAnkiCsv,
   buildReconciledLedgerMarkdown,
@@ -30,7 +35,7 @@ import { createFinancialVault3D } from "./src/ui/vault-3d.mjs";
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
-const TOUR_STORAGE_KEY = "bisik_ledger_tour_v3_seen";
+const TOUR_STORAGE_KEY = "bisik_ledger_tour_v4_seen";
 
 const SCENARIOS = {
   corporate: loadCorporate10kScenario,
@@ -62,6 +67,9 @@ const state = {
   appliedPatches: [],
   selectedId: null,
   showRedFlags: false,
+  uploadOpen: false,
+  slotAFile: null,
+  slotBFile: null,
   activeExportTab: "checklist",
   feeSim: { ...DEFAULT_FEE_SIM },
   model: null,
@@ -163,6 +171,15 @@ function setSkeleton(show) {
   $("#xray-stage")?.classList.toggle("hidden", show);
 }
 
+function toggleUploadStudio(open) {
+  state.uploadOpen = open;
+  $("#upload-studio")?.classList.toggle("hidden", !open);
+  $("#btn-chooser-upload")?.setAttribute("aria-expanded", String(open));
+  if (open) {
+    $("#upload-studio")?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  }
+}
+
 function computeFeeSim() {
   const s = state.feeSim;
   return computeCompoundFeeDrag(s.principal, s.years, s.hypotheticalGrowthPct, s.marketingFeePct, s.auditedFeePct);
@@ -208,6 +225,8 @@ function loadScenario(key, withSkeleton = true) {
     state.audit = runLocalAudit(state.workingDocs);
     state.selectedId = state.audit.contradictions[0]?.id || null;
     syncFeeSimFromAudit(sc.feeDragDefaults);
+    if ($("#qa-input")) $("#qa-input").value = "";
+    $("#qa-answer-box")?.classList.add("hidden");
     renderAll();
   };
 
@@ -216,7 +235,7 @@ function loadScenario(key, withSkeleton = true) {
     setTimeout(() => {
       apply();
       setSkeleton(false);
-    }, 210);
+    }, 200);
   } else {
     apply();
   }
@@ -265,6 +284,7 @@ function getUnifiedFindings() {
 function renderAll() {
   renderVerifyStrip();
   renderXrayStage();
+  renderDecisionBriefAndAnalyst();
   renderRedFlagsDrawer();
   renderFeeCalculator();
   renderProofBroadsheet();
@@ -300,11 +320,11 @@ function renderVerifyStrip() {
   big.classList.toggle("is-ok", open.length === 0);
 
   $("#vs-title").textContent = open.length === 0
-    ? "All numeric differences verified"
+    ? `Clean check for ${state.title}`
     : `${open.length} difference${open.length === 1 ? "" : "s"} flagged in ${state.title}`;
   $("#vs-files").textContent = state.workingDocs.map((d) => `${d.name} (${d.pages.length})`).join("  vs.  ");
 
-  $("#vsp-label").textContent = total > 0 ? `${done} of ${total} verified` : "Clean comparison";
+  $("#vsp-label").textContent = total > 0 ? `${done} of ${total} verified` : "Single-file / aligned check";
   $("#vsp-score").textContent = `Integrity ${score} / 100`;
   const fill = $("#vsp-fill");
   fill.style.width = `${Math.max(8, score)}%`;
@@ -318,14 +338,6 @@ function renderVerifyStrip() {
   $("#btn-reset-all").classList.toggle("hidden", done === 0);
 }
 
-function updateFilmstripIndicator() {
-  const active = $("#finding-filmstrip .fs-tab.is-active");
-  const ind = $("#filmstrip-indicator");
-  if (!active || !ind) return;
-  ind.style.width = `${active.offsetWidth}px`;
-  ind.style.transform = `translateX(${active.offsetLeft}px)`;
-}
-
 function renderXrayStage() {
   const items = getUnifiedFindings();
   const strip = $("#finding-filmstrip");
@@ -333,11 +345,19 @@ function renderXrayStage() {
 
   if (!items.length) {
     strip.innerHTML = "";
-    $("#filmstrip-indicator").style.width = "0px";
-    canvas.innerHTML = `
-      <div class="xc-kicker"><strong class="is-ok">Verified clean</strong><span>0 conflicting figures detected</span></div>
-      <h3 class="xc-headline">No numerical discrepancies were found across these files.</h3>
-      <p class="xc-quote">All comparable metrics aligned within rounding tolerance. Always double-check image-only scans and legal footnotes manually.</p>`;
+    const csvDoc = state.workingDocs.find((d) => d.csvBreakdown);
+    if (csvDoc?.csvBreakdown) {
+      const b = csvDoc.csvBreakdown;
+      canvas.innerHTML = `
+        <div class="xc-kicker"><strong class="is-ok">Single-file CSV cashflow audit</strong><span>${b.rowCount} rows parsed locally</span></div>
+        <h3 class="xc-headline">Verified total outflow is $${Math.round(b.totalOutflow).toLocaleString("en-US")} across ${b.topCategories.length} categories.</h3>
+        <p class="xc-quote">Inspect your category breakdown and ask the Local AI Analyst below for spending leak priorities, or add a budget plan in Document A to cross-check planned vs. actual spend.</p>`;
+    } else {
+      canvas.innerHTML = `
+        <div class="xc-kicker"><strong class="is-ok">Verified clean</strong><span>0 conflicting figures detected</span></div>
+        <h3 class="xc-headline">No numerical discrepancies were found across these files.</h3>
+        <p class="xc-quote">All comparable metrics aligned within rounding tolerance. Use the Local AI Analyst below to query specific facts or verify legal footnotes manually.</p>`;
+    }
     return;
   }
 
@@ -363,8 +383,6 @@ function renderXrayStage() {
       renderXrayStage();
     });
   });
-
-  requestAnimationFrame(updateFilmstripIndicator);
 
   const selected = items.find((i) => i.id === state.selectedId) || items[0];
   const idx = items.findIndex((i) => i.id === selected.id);
@@ -451,6 +469,65 @@ function renderXrayStage() {
   $("#btn-next-item")?.addEventListener("click", () => {
     if (idx < items.length - 1) { state.selectedId = items[idx + 1].id; renderXrayStage(); }
   });
+}
+
+function renderDecisionBriefAndAnalyst() {
+  const brief = buildDecisionBrief(state.audit, state.workingDocs, state.feeSim);
+  $("#brief-title").textContent = brief.verdictTitle;
+  $("#brief-body").textContent = brief.verdictBody;
+  $("#brief-impact").textContent = brief.impactLabel;
+
+  // CSV Category Spending Breakdown (when bank CSV uploaded)
+  const csvBox = $("#brief-csv-bars");
+  if (brief.csvBreakdown?.topCategories?.length) {
+    csvBox.classList.remove("hidden");
+    const maxAmt = Math.max(...brief.csvBreakdown.topCategories.map((c) => c.amount), 1);
+    csvBox.innerHTML = brief.csvBreakdown.topCategories.map((c) => {
+      const pct = Math.max(6, Math.round((c.amount / maxAmt) * 100));
+      return `
+        <div class="csv-cat-row">
+          <span>${esc(c.category)}</span>
+          <div class="csv-cat-bar"><div class="csv-cat-fill" data-pct="${pct}"></div></div>
+          <span class="csv-cat-amt">$${Math.round(c.amount).toLocaleString("en-US")} (${c.sharePct}%)</span>
+        </div>`;
+    }).join("");
+    csvBox.querySelectorAll("[data-pct]").forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
+  } else {
+    csvBox.classList.add("hidden");
+    csvBox.innerHTML = "";
+  }
+
+  // Interactive Actionable Questions Checklist
+  const qList = $("#brief-questions-list");
+  qList.innerHTML = brief.questionsToAsk.map((qText) => `
+    <label class="db-q-item">
+      <input type="checkbox">
+      <span>${esc(qText)}</span>
+    </label>`).join("");
+  qList.querySelectorAll(".db-q-item input").forEach((cb) => {
+    cb.addEventListener("change", () => cb.closest(".db-q-item")?.classList.toggle("is-checked", cb.checked));
+  });
+
+  // Contextual AI Starter Prompts
+  const starters = buildSuggestedPrompts(state.audit, state.workingDocs);
+  const stWrap = $("#qa-starters");
+  stWrap.innerHTML = starters.map((p) => `<button type="button" class="qa-starter-btn">${esc(p)}</button>`).join("");
+  stWrap.querySelectorAll(".qa-starter-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      $("#qa-input").value = btn.textContent;
+      runAnalystQuery(btn.textContent);
+    });
+  });
+}
+
+function runAnalystQuery(questionText) {
+  const res = askLocalFinancialAnalyst(questionText, state.audit, state.workingDocs, state.feeSim);
+  const box = $("#qa-answer-box");
+  box.classList.remove("hidden");
+  box.innerHTML = `
+    <div class="qa-ans-meta ${res.guardrailTriggered ? "is-guard" : ""}">${esc(res.confidence)}</div>
+    <p class="qa-ans-text">${esc(res.answer)}</p>
+    ${res.citations.length ? `<div class="qa-ans-cites">Sources: ${esc(res.citations.join(" · "))}</div>` : ""}`;
 }
 
 function renderRedFlagsDrawer() {
@@ -628,7 +705,6 @@ function renderProofBroadsheet() {
       </div>`;
   }).join("");
 
-  // Trigger bar widths cleanly via JS DOM properties (100% CSP style-src 'self' compliant!)
   requestAnimationFrame(() => {
     $$("#act-proof [data-pct]").forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
   });
@@ -677,7 +753,7 @@ async function ensurePdfJs() {
   return pdfjsReady;
 }
 
-async function parseLocalBrowserFile(file) {
+async function parseLocalBrowserFile(file, roleOverride = null) {
   if (file.size > SECURITY_LIMITS.MAX_FILE_BYTES) {
     throw new Error(`${file.name} exceeds 20 MB local safety limit.`);
   }
@@ -689,7 +765,7 @@ async function parseLocalBrowserFile(file) {
   if (!sig.ok) throw new Error(`${file.name}: ${sig.reason}`);
 
   const looksLikeDeck = /deck|slide|factsheet|marketing|pitch|budget|plan/i.test(file.name) || ext === ".pptx";
-  const role = looksLikeDeck ? "slides" : "reference";
+  const role = roleOverride || (looksLikeDeck ? "slides" : "reference");
 
   if (ext === ".csv") return parseFinancialCsv(file.name, new TextDecoder("utf-8").decode(bytes), role);
   if (ext === ".txt" || ext === ".md") return parsePlainDocument(file.name, new TextDecoder("utf-8").decode(bytes), role);
@@ -698,23 +774,34 @@ async function parseLocalBrowserFile(file) {
     if (typeof window.JSZip !== "function") throw new Error("Local ZIP parser unavailable.");
     const zip = await window.JSZip.loadAsync(buf);
     const pages = [];
+    let totalDecompressed = 0;
+
+    const readSafeXml = async (entry) => {
+      const xml = await entry.async("string");
+      totalDecompressed += xml.length;
+      if (totalDecompressed > SECURITY_LIMITS.MAX_DECOMPRESSED_BYTES) {
+        throw new Error(`${file.name} exceeded 35 MB decompressed archive safety limit.`);
+      }
+      return xml;
+    };
+
     if (ext === ".pptx") {
       const slidePaths = Object.keys(zip.files)
         .filter((k) => /^ppt\/slides\/slide\d+\.xml$/i.test(k))
         .sort((a, b) => Number(a.match(/(\d+)\.xml$/)[1]) - Number(b.match(/(\d+)\.xml$/)[1]))
         .slice(0, SECURITY_LIMITS.MAX_PPTX_SLIDES);
       for (let i = 0; i < slidePaths.length; i++) {
-        const txt = parsePptxSlideXml(await zip.files[slidePaths[i]].async("string"));
+        const txt = parsePptxSlideXml(await readSafeXml(zip.files[slidePaths[i]]));
         if (txt) pages.push({ page: i + 1, unitLabel: "Slide", text: txt });
       }
     } else if (zip.files["word/document.xml"]) {
-      const xml = await zip.files["word/document.xml"].async("string");
+      const xml = await readSafeXml(zip.files["word/document.xml"]);
       const stripped = xml.replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, " ").replace(/[ \t]+/g, " ").trim();
       pages.push(...parsePlainDocument(file.name, stripped, role).pages);
     }
     const chartPaths = Object.keys(zip.files).filter((k) => /charts\/chart\d+\.xml$/i.test(k)).slice(0, SECURITY_LIMITS.MAX_CHART_FILES);
     for (let i = 0; i < chartPaths.length; i++) {
-      const ch = parseOoxmlChartXml(await zip.files[chartPaths[i]].async("string"), `Chart ${i + 1}`);
+      const ch = parseOoxmlChartXml(await readSafeXml(zip.files[chartPaths[i]]), `Chart ${i + 1}`);
       if (ch) pages.push({ page: pages.length + 1, unitLabel: "Chart", text: ch.text });
     }
     return { name: file.name, role, pages };
@@ -736,31 +823,36 @@ async function parseLocalBrowserFile(file) {
   throw new Error(`Unsupported format: ${ext}`);
 }
 
+function commitCustomDocs(parsed, label) {
+  if (parsed.length >= 2) {
+    if (!parsed.some((d) => d.role === "reference")) parsed[parsed.length - 1].role = "reference";
+    if (!parsed.some((d) => d.role === "slides")) parsed[0].role = "slides";
+  }
+  state.isCustomUpload = true;
+  state.title = label;
+  state.originalDocs = structuredClone(parsed);
+  state.workingDocs = structuredClone(parsed);
+  state.appliedPatches = [];
+  state.showRedFlags = false;
+  state.audit = runLocalAudit(state.workingDocs);
+  state.selectedId = state.audit.contradictions[0]?.id || null;
+  syncFeeSimFromAudit(null);
+  if ($("#qa-input")) $("#qa-input").value = "";
+  $("#qa-answer-box")?.classList.add("hidden");
+  toggleUploadStudio(false);
+  renderAll();
+  $("#xray-stage")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  showToast(`Audited ${parsed.length} local file${parsed.length === 1 ? "" : "s"} (0 bytes uploaded)`);
+}
+
 async function handleLocalFiles(fileList) {
   const files = Array.from(fileList || []).slice(0, SECURITY_LIMITS.MAX_FILES);
-  if (files.length < 2) {
-    showToast("Select 2 to 5 files so Bisik Ledger can compare them.");
-    return;
-  }
+  if (files.length === 0) return;
   setSkeleton(true);
   try {
     const parsed = [];
     for (const f of files) parsed.push(await parseLocalBrowserFile(f));
-    if (!parsed.some((d) => d.role === "reference")) parsed[parsed.length - 1].role = "reference";
-    if (!parsed.some((d) => d.role === "slides")) parsed[0].role = "slides";
-
-    state.isCustomUpload = true;
-    state.title = `Your ${parsed.length} Local Files`;
-    state.originalDocs = structuredClone(parsed);
-    state.workingDocs = structuredClone(parsed);
-    state.appliedPatches = [];
-    state.showRedFlags = false;
-    state.audit = runLocalAudit(state.workingDocs);
-    state.selectedId = state.audit.contradictions[0]?.id || null;
-    syncFeeSimFromAudit(null);
-    renderAll();
-    $("#act-check")?.scrollIntoView({ behavior: "smooth" });
-    showToast(`Audited ${parsed.length} local files (0 bytes uploaded)`);
+    commitCustomDocs(parsed, files.length === 1 ? `Local Analysis: ${files[0].name}` : `Your ${parsed.length} Local Files`);
   } catch (err) {
     showToast(err?.message || "Could not parse selected files.");
   } finally {
@@ -768,33 +860,84 @@ async function handleLocalFiles(fileList) {
   }
 }
 
-/* AUTO-START 4-STEP INTERACTIVE WALKTHROUGH */
+async function runTwoSlotCustomAudit() {
+  const pasteA = ($("#paste-slot-a")?.value || "").trim();
+  const pasteB = ($("#paste-slot-b")?.value || "").trim();
+  const parsed = [];
+
+  setSkeleton(true);
+  try {
+    if (state.slotAFile) {
+      parsed.push(await parseLocalBrowserFile(state.slotAFile, "slides"));
+    } else if (pasteA) {
+      parsed.push(parsePlainDocument("Pasted-Claim-or-Budget.md", pasteA, "slides"));
+    }
+
+    if (state.slotBFile) {
+      parsed.push(await parseLocalBrowserFile(state.slotBFile, "reference"));
+    } else if (pasteB) {
+      const looksCsv = /^[^,\n]+,[^,\n]+/m.test(pasteB) && pasteB.includes("\n");
+      parsed.push(looksCsv
+        ? parseFinancialCsv("Pasted-Bank-Statement.csv", pasteB, "reference")
+        : parsePlainDocument("Pasted-Official-Filing.md", pasteB, "reference"));
+    }
+
+    if (parsed.length === 0) {
+      showToast("Add at least one file or paste text into Document A / B first.");
+      return;
+    }
+    commitCustomDocs(parsed, parsed.length === 1 ? `Local Analysis: ${parsed[0].name}` : "Your Custom Document Comparison");
+  } catch (err) {
+    showToast(err?.message || "Could not analyze provided documents.");
+  } finally {
+    setSkeleton(false);
+  }
+}
+
+/* PRECISION-LOCKED 4-STEP AUTO-START WALKTHROUGH (Live scroll/resize tracking, zero drift!) */
 const TOUR_STEPS = [
   {
     target: "#chooser-strip",
-    title: "Choose a pair or drop your files",
-    desc: "Start with one of three realistic samples (Company 10-K, ETF Prospectus, or Personal Bank CSV) or drop 2 to 5 local files. Nothing ever leaves your browser."
+    title: "1. What to upload or test",
+    desc: "Compare Document A (sales deck, ETF brochure, or budget plan) against Document B (official Form 10-K, prospectus, or bank CSV), or drop a single bank CSV for spending leak analysis. Click any built-in sample or + Upload/Paste."
   },
   {
     target: "#xray-stage",
-    title: "Compare both numbers side by side",
-    desc: "Switch through each numbered difference along the top bar. The marketing claim sits on the left and the official filing quote sits directly across on the right."
+    title: "2. Read exact gaps side by side",
+    desc: "Switch through each numbered mismatch along the top bar. The promotional claim appears on the left, the audited filing figure appears on the right, and our L2 risk score explains why it matters."
   },
   {
-    target: "#act-fees",
-    title: "See how hidden fees compound",
-    desc: "Drag the amount, years, and rate sliders to see the exact multi-year cost of an expense ratio difference in plain math."
+    target: "#ai-analyst-band",
+    title: "3. Ask Local AI & get your action plan",
+    desc: "Use the Decision Brief checklist to track verification questions, or ask Bisik Local AI any plain-English question (such as fee drag or spending leaks). Zero cloud uploads, zero buy/sell hype."
   },
   {
     target: "#act-proof",
-    title: "Check 97.6% AI accuracy & export",
-    desc: "Re-run our zero-LLM L2 model benchmark against two baselines anytime, inspect failure boundaries, and export your verified report."
+    title: "4. Verify 97.6% AI proof & export",
+    desc: "Re-run our L2 model benchmark against two baselines anytime (97.6% F1, 0% false positives), inspect honest failure boundaries, and export your verified report."
   }
 ];
+
+function positionSpotlightNow() {
+  if (!state.tourActive) return;
+  const step = TOUR_STEPS[state.tourIndex];
+  const el = $(step.target) || $("#act-check");
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  const top = Math.max(62, r.top - 6);
+  const bottomLimit = window.innerHeight - 16;
+  const height = Math.max(60, Math.min(r.height + 12, bottomLimit - top, 360));
+  const spot = $("#tour-spotlight");
+  spot.style.left = `${Math.max(8, r.left - 6)}px`;
+  spot.style.top = `${top}px`;
+  spot.style.width = `${Math.min(window.innerWidth - 16, r.width + 12)}px`;
+  spot.style.height = `${height}px`;
+}
 
 function startTour() {
   state.tourActive = true;
   state.tourIndex = 0;
+  document.body.classList.add("tour-active");
   $("#tour-backdrop").classList.remove("hidden");
   $("#tour-spotlight").classList.remove("hidden");
   $("#tour-card").classList.remove("hidden");
@@ -803,6 +946,7 @@ function startTour() {
 
 function closeTour() {
   state.tourActive = false;
+  document.body.classList.remove("tour-active");
   $("#tour-backdrop").classList.add("hidden");
   $("#tour-spotlight").classList.add("hidden");
   $("#tour-card").classList.add("hidden");
@@ -811,34 +955,24 @@ function closeTour() {
 
 function renderTourStep() {
   const step = TOUR_STEPS[state.tourIndex];
+  $$("[data-reveal]").forEach((node) => node.classList.add("is-in"));
   const el = $(step.target) || $("#act-check");
-  el.scrollIntoView({ behavior: "smooth", block: "center" });
-
-  setTimeout(() => {
-    if (!state.tourActive) return;
-    const r = el.getBoundingClientRect();
-    const spot = $("#tour-spotlight");
-    spot.style.left = `${Math.max(8, r.left - 6)}px`;
-    spot.style.top = `${Math.max(64, r.top - 6)}px`;
-    spot.style.width = `${Math.min(window.innerWidth - 16, r.width + 12)}px`;
-    spot.style.height = `${Math.min(window.innerHeight - 96, Math.min(r.height + 12, 340))}px`;
-
-    if (window.innerWidth > 880) {
-      const card = $("#tour-card");
-      const spotBottom = Math.max(64, r.top - 6) + Math.min(window.innerHeight - 96, Math.min(r.height + 12, 340));
-      const top = spotBottom + 230 < window.innerHeight ? spotBottom + 14 : Math.max(72, window.innerHeight - 255);
-      const left = Math.min(window.innerWidth - 400, Math.max(24, r.left));
-      card.style.top = `${top}px`;
-      card.style.left = `${left}px`;
-    }
-  }, 220);
+  if (el) {
+    const prevBehavior = document.documentElement.style.scrollBehavior;
+    document.documentElement.style.scrollBehavior = "auto";
+    const y = el.getBoundingClientRect().top + window.scrollY - 84;
+    window.scrollTo({ top: Math.max(0, y), behavior: "instant" });
+    document.documentElement.style.scrollBehavior = prevBehavior;
+  }
+  positionSpotlightNow();
+  requestAnimationFrame(positionSpotlightNow);
 
   $("#tour-step-pill").textContent = `Step ${state.tourIndex + 1} of ${TOUR_STEPS.length}`;
   $("#tour-title").textContent = step.title;
   $("#tour-desc").textContent = step.desc;
   $("#tour-fill").style.width = `${((state.tourIndex + 1) / TOUR_STEPS.length) * 100}%`;
   $("#tour-prev").disabled = state.tourIndex === 0;
-  $("#tour-next").textContent = state.tourIndex === TOUR_STEPS.length - 1 ? "Start checking" : "Next";
+  $("#tour-next").textContent = state.tourIndex === TOUR_STEPS.length - 1 ? "Start verifying" : "Next";
 }
 
 function setupScrollChoreography() {
@@ -855,8 +989,10 @@ function setupScrollChoreography() {
       if (s.getBoundingClientRect().top <= window.innerHeight * 0.42) activeId = s.id;
     }
     dockItems.forEach((a) => a.classList.toggle("is-active", a.dataset.dock === activeId));
+    if (state.tourActive) positionSpotlightNow();
   };
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", () => { if (state.tourActive) positionSpotlightNow(); }, { passive: true });
   onScroll();
 
   if ("IntersectionObserver" in window) {
@@ -876,16 +1012,46 @@ function setupScrollChoreography() {
 
 function wireEvents() {
   $$(".chooser-item[data-scenario]").forEach((btn) => {
-    btn.addEventListener("click", () => loadScenario(btn.dataset.scenario, true));
+    btn.addEventListener("click", () => {
+      toggleUploadStudio(false);
+      loadScenario(btn.dataset.scenario, true);
+    });
   });
 
-  const openFiles = () => $("#file-input").click();
-  $("#btn-top-upload")?.addEventListener("click", openFiles);
-  $("#btn-hero-upload")?.addEventListener("click", openFiles);
-  $("#btn-chooser-upload")?.addEventListener("click", openFiles);
+  // Upload & Paste Studio controls
+  const openUploadPanel = () => {
+    toggleUploadStudio(true);
+    $("#act-check")?.scrollIntoView({ behavior: "smooth" });
+  };
+  $("#btn-top-upload")?.addEventListener("click", openUploadPanel);
+  $("#btn-hero-upload")?.addEventListener("click", openUploadPanel);
+  $("#btn-chooser-upload")?.addEventListener("click", () => toggleUploadStudio(!state.uploadOpen));
+  $("#btn-close-upload-studio")?.addEventListener("click", () => toggleUploadStudio(false));
+
+  $("#btn-pick-slot-a")?.addEventListener("click", () => $("#file-input-a").click());
+  $("#btn-pick-slot-b")?.addEventListener("click", () => $("#file-input-b").click());
+  $("#btn-bulk-pick")?.addEventListener("click", () => $("#file-input").click());
+
+  $("#file-input-a")?.addEventListener("change", (e) => {
+    state.slotAFile = e.target.files?.[0] || null;
+    $("#slot-a-status").textContent = state.slotAFile ? `Selected: ${state.slotAFile.name}` : "Optional for single-CSV analysis";
+  });
+  $("#file-input-b")?.addEventListener("change", (e) => {
+    state.slotBFile = e.target.files?.[0] || null;
+    $("#slot-b-status").textContent = state.slotBFile ? `Selected: ${state.slotBFile.name}` : "Required (file or pasted text)";
+  });
   $("#file-input")?.addEventListener("change", (e) => {
     if (e.target.files?.length) handleLocalFiles(e.target.files);
     e.target.value = "";
+  });
+
+  $("#btn-run-custom-audit")?.addEventListener("click", runTwoSlotCustomAudit);
+  $("#btn-dl-sample-files")?.addEventListener("click", () => {
+    downloadText("Sample-Monthly-Budget.md", "# Monthly Budget Plan\nPlanned monthly spending outflow is $1,150 total.\nEmergency fund runway covers 6.0 months of expenses with assumed card APR of 14.5%.\n", "text/markdown");
+    setTimeout(() => {
+      downloadText("Sample-Bank-Statement.csv", "Date,Category,Amount\n2026-11-01,Rent,950\n2026-11-04,Groceries,340\n2026-11-09,Dining Delivery,211\n2026-11-15,Subscriptions,184\n", "text/csv;charset=utf-8");
+    }, 250);
+    showToast("Downloaded Sample-Monthly-Budget.md + Sample-Bank-Statement.csv");
   });
 
   const dropEl = $("#btn-chooser-upload");
@@ -897,7 +1063,18 @@ function wireEvents() {
     if (e.dataTransfer?.files?.length) handleLocalFiles(e.dataTransfer.files);
   });
 
-  $("#btn-clear-uploads")?.addEventListener("click", () => loadScenario("corporate", true));
+  $("#btn-clear-uploads")?.addEventListener("click", () => {
+    state.slotAFile = null;
+    state.slotBFile = null;
+    if ($("#file-input-a")) $("#file-input-a").value = "";
+    if ($("#file-input-b")) $("#file-input-b").value = "";
+    $("#slot-a-status").textContent = "Optional for single-CSV analysis";
+    $("#slot-b-status").textContent = "Required (file or pasted text)";
+    $("#paste-slot-a").value = "";
+    $("#paste-slot-b").value = "";
+    loadScenario("corporate", true);
+  });
+
   $("#btn-verify-all")?.addEventListener("click", acceptAllRemaining);
   $("#btn-reset-all")?.addEventListener("click", () => {
     state.workingDocs = structuredClone(state.originalDocs);
@@ -910,9 +1087,15 @@ function wireEvents() {
     renderRedFlagsDrawer();
   });
 
-  $("#sl-principal")?.addEventListener("input", (e) => { state.feeSim.principal = Number(e.target.value); renderFeeCalculator(); });
-  $("#sl-years")?.addEventListener("input", (e) => { state.feeSim.years = Number(e.target.value); renderFeeCalculator(); });
-  $("#sl-growth")?.addEventListener("input", (e) => { state.feeSim.hypotheticalGrowthPct = Number(e.target.value); renderFeeCalculator(); });
+  // Local Financial AI Q&A form
+  $("#qa-form")?.addEventListener("submit", (e) => {
+    e.preventDefault();
+    runAnalystQuery($("#qa-input").value);
+  });
+
+  $("#sl-principal")?.addEventListener("input", (e) => { state.feeSim.principal = Number(e.target.value); renderFeeCalculator(); renderDecisionBriefAndAnalyst(); });
+  $("#sl-years")?.addEventListener("input", (e) => { state.feeSim.years = Number(e.target.value); renderFeeCalculator(); renderDecisionBriefAndAnalyst(); });
+  $("#sl-growth")?.addEventListener("input", (e) => { state.feeSim.hypotheticalGrowthPct = Number(e.target.value); renderFeeCalculator(); renderDecisionBriefAndAnalyst(); });
 
   $("#btn-rerun-eval")?.addEventListener("click", () => {
     state.evaluation = runReproducibleEvaluation();
@@ -948,18 +1131,15 @@ function wireEvents() {
     showToast("Downloaded full Audit + ML JSON");
   });
 
-  // Auto-start tour controls + header Guide replay button
   $("#btn-nav-guide")?.addEventListener("click", startTour);
   $("#tour-close")?.addEventListener("click", closeTour);
   $("#tour-skip")?.addEventListener("click", closeTour);
-  $("#tour-backdrop")?.addEventListener("click", closeTour);
   $("#tour-prev")?.addEventListener("click", () => { if (state.tourIndex > 0) { state.tourIndex--; renderTourStep(); } });
   $("#tour-next")?.addEventListener("click", () => {
     if (state.tourIndex < TOUR_STEPS.length - 1) { state.tourIndex++; renderTourStep(); }
     else closeTour();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.tourActive) closeTour(); });
-  window.addEventListener("resize", () => requestAnimationFrame(updateFilmstripIndicator), { passive: true });
 }
 
 function init() {
@@ -970,12 +1150,11 @@ function init() {
   loadScenario("corporate", false);
   setupScrollChoreography();
 
-  // Auto-launch interactive tutorial on first visit (skip only when ?notour=1 or already seen)
   const skipParam = new URLSearchParams(location.search).get("notour") === "1";
   let seen = false;
   try { seen = localStorage.getItem(TOUR_STORAGE_KEY) === "1"; } catch {}
   if (!skipParam && !seen) {
-    setTimeout(startTour, 650);
+    setTimeout(startTour, 600);
   }
 
   if ("serviceWorker" in navigator && location.protocol === "https:") {

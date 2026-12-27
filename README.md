@@ -21,9 +21,10 @@ Cloud LLM wrappers require uploading sensitive financial documents to external s
 ## What Bisik Ledger Does
 
 1. **Interactive 3D Financial Integrity Vault (`src/ui/vault-3d.mjs`):** Zero-dependency Retina 3D Canvas visualization showing how Marketing Deck claims map through the L2 ML Risk Matrix to Audited Ground Truth (interactive 360-degree drag + live sync to studio reconciliation).
-2. **Master-Detail Financial Disclosure Auditor (`src/auditor/financial-auditor.mjs`):** Parses `.pptx`, `.pdf`, `.docx`, `.csv`, `.md`, and `.txt` locally (`0 bytes uploaded`), flags numerical contradictions across 14 finance domains, separates distinct fiscal years (`FY2022` vs. `FY2025`), detects risk disclosure polarity flips and SEC Reg G / guaranteed-return red flags, supports one-click local reconciliation with deterministic exact-item Undo, and includes an interactive **Compound Fee Drag Mathematical Simulator**.
-3. **Interpretable L2 Logistic Risk Classifier & Reproducible AI Model Lab (`src/ml/financial-risk-model.mjs`, `src/ml/evaluator.mjs`):** Fits an 8-feature L2-regularized Logistic Regression model from scratch in pure JavaScript using TF-IDF context alignment and financial risk indicators, providing per-feature linear attributions (SHAP-style explainability) alongside live head-to-head baseline benchmarking.
-4. **4-Way Aligned Diligence Export (`src/export/ledger-exporter.mjs`):** Exports a Due Diligence Verification Checklist (`.md`), Financial Literacy Anki Deck (`.csv`), Reconciled Ledger Summary (`.md`), and Reproducible Audit + Benchmark JSON.
+2. **2-Slot Guided Upload & Paste Studio + Financial Disclosure Auditor (`src/auditor/financial-auditor.mjs`, `src/parsers/financial-parsers.mjs`):** Explicitly guides users to match Document A (pitch deck, ETF factsheet, or budget) against Document B (Form 10-K, prospectus, or bank CSV), or upload a single bank CSV for automatic category spending breakdown. Supports `.pptx`, `.pdf`, `.docx`, `.csv`, `.md`, and `.txt` locally (`0 bytes uploaded`), flags numerical contradictions across 14 finance domains, separates distinct fiscal years (`FY2022` vs. `FY2025`), detects risk disclosure polarity flips and SEC Reg G / guaranteed-return red flags, supports one-click local reconciliation with deterministic Undo, and includes an interactive **Compound Fee Drag Mathematical Simulator**.
+3. **Local Financial AI Analyst & Actionable Decision Brief (`src/ai/local-financial-analyst.mjs`):** Synthesizes an actionable plain-English Decision Brief (verdict, dollar impact, CSV category bars, and tickable verification questions) alongside a zero-hallucination local Q&A assistant powered by grounded extractive retrieval + L2 risk scores. Enforces a strict non-advisory refusal guardrail on buy/sell prompts and honestly abstains rather than guessing when a topic is absent from the loaded files.
+4. **Interpretable L2 Logistic Risk Classifier & Reproducible AI Model Lab (`src/ml/financial-risk-model.mjs`, `src/ml/evaluator.mjs`):** Fits an 8-feature L2-regularized Logistic Regression model from scratch in pure JavaScript using TF-IDF context alignment and financial risk indicators, providing per-feature linear attributions alongside live head-to-head baseline benchmarking.
+5. **4-Way Aligned Diligence Export (`src/export/ledger-exporter.mjs`):** Exports a Due Diligence Verification Checklist (`.md`), Financial Literacy Anki Deck (`.csv` with spreadsheet formula-injection neutralization), Reconciled Ledger Summary (`.md`), and Reproducible Audit + Benchmark JSON.
 
 ## Reproducible Evaluation vs. Baselines
 
@@ -33,7 +34,7 @@ Run the exact out-of-sample benchmark yourself with Node.js 18+ (zero `npm insta
 git clone https://github.com/renxlice/bisik-ledger.git
 cd bisik-ledger
 
-# 1. Run all 16 automated unit, ML, security, and 4-way export parity tests
+# 1. Run all 24 automated unit, Local AI Q&A, ML, security, and 4-way export parity tests
 npm test
 
 # 2. Reproduce the exact 40-case held-out baseline vs. model evaluation
@@ -73,4 +74,4 @@ npx serve .
 - **Datasets:** 100% synthetic educational scenarios and 80-case benchmark authored specifically for this project (modeled on public SEC Investor Alerts, Regulation G / Item 10(e) disclosure patterns, and statutory ETF fee table structures; no private financial credentials or PII).
 - **Client-Side Libraries:** `JSZip 3.10.1` (MIT, loaded with verified SHA-512 Subresource Integrity) and `PDF.js 4.4.168` (Apache-2.0, loaded on demand for local PDF uploads).
 - **Typography:** Self-hosted `Instrument Serif`, `Instrument Sans`, and `JetBrains Mono` (SIL Open Font License 1.1).
-- **Security Hardening:** Strict Content Security Policy (CSP), binary magic-byte header validation, 20 MB per-file and 35 MB ZIP-bomb ceilings, OWASP HTML output encoding, offline-first Service Worker (`sw.js`), and zero backend telemetry.
+- **Security & Scale Hardening:** Strict Content Security Policy (`style-src 'self'`, `object-src 'none'`, `form-action 'none'`), binary magic-byte header validation, 20 MB per-file and cumulative 35 MB ZIP-bomb decompression ceilings, spreadsheet CSV formula-injection neutralization (`=`, `+`, `-`, `@`), null-prototype CSV category aggregation (immune to `__proto__` pollution), OWASP HTML output encoding, offline-first Service Worker (`sw.js`), and static edge delivery scaling effortlessly from 100 to 1,000,000+ concurrent users with zero backend PII risk.

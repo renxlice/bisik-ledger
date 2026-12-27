@@ -199,6 +199,7 @@ export function parseFinancialCsv(name, rawText, role = "reference") {
   const catIdx = headers.findIndex((h) => /category|merchant|description|item|ticker|fund|name|metric/.test(h));
 
   const bodyLines = [];
+  const categoryTotals = Object.create(null);
   let totalOutflow = 0;
   let rowCount = 0;
   const maxRows = Math.min(lines.length, 400);
@@ -211,19 +212,35 @@ export function parseFinancialCsv(name, rawText, role = "reference") {
     if (amtIdx >= 0 && cols[amtIdx]) {
       const cleaned = cols[amtIdx].replace(/[$,\s]/g, "");
       const num = Number(cleaned);
-      if (Number.isFinite(num)) totalOutflow += Math.abs(num);
+      if (Number.isFinite(num)) {
+        const absAmt = Math.abs(num);
+        totalOutflow += absAmt;
+        const rawCat = catIdx >= 0 && cols[catIdx] ? cols[catIdx].trim().slice(0, 48) : "General";
+        const cat = rawCat || "General";
+        categoryTotals[cat] = (categoryTotals[cat] || 0) + absAmt;
+      }
     }
   }
+
+  const topCategories = Object.entries(categoryTotals)
+    .map(([category, amount]) => ({
+      category,
+      amount: Number(amount.toFixed(2)),
+      sharePct: totalOutflow > 0 ? Number(((amount / totalOutflow) * 100).toFixed(1)) : 0
+    }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 6);
 
   const summaryHeader =
     amtIdx >= 0 && totalOutflow > 0
       ? `Audited CSV Summary (${name}, ${rowCount} rows): Verified total spending outflow is $${Math.round(totalOutflow).toLocaleString("en-US")}.`
       : `CSV Ledger Table (${name}, ${rowCount} rows, columns: ${headers.join(", ")}).`;
 
-  const catPreview = catIdx >= 0 ? bodyLines.slice(0, 60).join("\n") : bodyLines.slice(0, 60).join("\n");
+  const catPreview = bodyLines.slice(0, 60).join("\n");
   return {
     name,
     role,
+    csvBreakdown: amtIdx >= 0 && totalOutflow > 0 ? { rowCount, totalOutflow: Number(totalOutflow.toFixed(2)), topCategories } : null,
     pages: [
       {
         page: 1,

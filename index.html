@@ -105,14 +105,66 @@
             </span>
           </button>
 
-          <button id="btn-chooser-upload" type="button" class="chooser-item is-drop" aria-label="Upload 2 to 5 local financial files">
+          <button id="btn-chooser-upload" type="button" class="chooser-item is-drop" aria-expanded="false" aria-controls="upload-studio">
             <span class="ci-num">+</span>
             <span class="ci-body">
-              <strong>Upload 2 to 5 local files</strong>
-              <small>Drop .pdf, .pptx, .docx, .csv, or .md here</small>
+              <strong>Upload or paste your files</strong>
+              <small>Deck / budget vs. 10-K / CSV · 100% local</small>
             </span>
           </button>
           <input id="file-input" type="file" multiple accept=".pdf,.pptx,.docx,.csv,.md,.txt" class="sr-only">
+        </div>
+
+        <!-- CRYSTAL-CLEAR 2-SLOT UPLOAD & PASTE STUDIO (Tells users exactly what to upload!) -->
+        <div id="upload-studio" class="upload-studio hidden" aria-label="Upload or paste your own financial documents">
+          <div class="us-head">
+            <div>
+              <span class="act-index">Your own documents · 0 bytes uploaded</span>
+              <h3>What should you upload? Match a claim against official proof, or drop a single bank CSV.</h3>
+            </div>
+            <div class="us-head-actions">
+              <button id="btn-dl-sample-files" type="button" class="link-action">Download sample .md + .csv pair</button>
+              <button id="btn-close-upload-studio" type="button" class="btn-hairline-sm">Close</button>
+            </div>
+          </div>
+
+          <div class="us-grid">
+            <div class="us-col">
+              <div class="us-col-head">
+                <strong>Document A · Claim, brochure, or budget plan</strong>
+                <span id="slot-a-status" class="mono-meta">Optional for single-CSV analysis</span>
+              </div>
+              <p class="us-hint">Examples: Investor slide deck (.pptx), ETF factsheet (.pdf), loan promo, or monthly budget (.md / .txt).</p>
+              <div class="us-slot-actions">
+                <button id="btn-pick-slot-a" type="button" class="btn-hairline-sm">Choose File A</button>
+                <input id="file-input-a" type="file" accept=".pdf,.pptx,.docx,.csv,.md,.txt" class="sr-only">
+              </div>
+              <label class="sr-only" for="paste-slot-a">Or paste claim or budget text</label>
+              <textarea id="paste-slot-a" class="us-textarea" rows="3" placeholder="Or paste text here, e.g. Planned monthly spending is $1,200 with 15.0% card APR..."></textarea>
+            </div>
+
+            <div class="us-col">
+              <div class="us-col-head">
+                <strong>Document B · Official filing or bank statement</strong>
+                <span id="slot-b-status" class="mono-meta">Required (file or pasted text)</span>
+              </div>
+              <p class="us-hint">Examples: Audited Form 10-K (.pdf), statutory ETF prospectus (.pdf), Word report (.docx), or bank CSV (.csv).</p>
+              <div class="us-slot-actions">
+                <button id="btn-pick-slot-b" type="button" class="btn-hairline-sm">Choose File B</button>
+                <input id="file-input-b" type="file" accept=".pdf,.pptx,.docx,.csv,.md,.txt" class="sr-only">
+              </div>
+              <label class="sr-only" for="paste-slot-b">Or paste official filing or CSV rows</label>
+              <textarea id="paste-slot-b" class="us-textarea" rows="3" placeholder="Or paste audited excerpt or CSV rows (Date,Category,Amount)..."></textarea>
+            </div>
+          </div>
+
+          <div class="us-foot">
+            <span class="mono-meta">Supports 1-file CSV cashflow audit or 2 to 5 files cross-document check · Max 20 MB/file · Verified magic bytes</span>
+            <div class="us-foot-btns">
+              <button id="btn-bulk-pick" type="button" class="btn-hairline-sm">Select multiple files at once</button>
+              <button id="btn-run-custom-audit" type="button" class="btn-espresso-sm">Run local AI audit</button>
+            </div>
+          </div>
         </div>
 
         <!-- LIVE VERIFICATION STRIP (Clean hairlines & typography, ZERO pastel pills!) -->
@@ -154,14 +206,44 @@
 
         <!-- STEP 2: THE FULL-BLEED X-RAY COMPARISON STAGE (NO CARD BOXES!) -->
         <div id="xray-stage" class="xray-stage" data-reveal>
-          <!-- Numbered Filmstrip Navigation with Smooth Sliding Underline -->
+          <!-- Clean Wrapping Filmstrip (Zero clipping at any screen width!) -->
           <div class="filmstrip-wrap">
             <div id="finding-filmstrip" class="filmstrip" role="tablist" aria-label="Detected differences"></div>
-            <div id="filmstrip-indicator" class="filmstrip-indicator" aria-hidden="true"></div>
           </div>
 
           <!-- Monumental Editorial Side-by-Side Comparison -->
           <div id="xray-canvas" class="xray-canvas" aria-live="polite"></div>
+
+          <!-- ACTIONABLE DECISION BRIEF & INTERACTIVE LOCAL FINANCIAL AI ANALYST -->
+          <div id="ai-analyst-band" class="ai-analyst-band">
+            <div class="decision-brief">
+              <div class="db-head">
+                <span class="act-index">Local AI verdict &amp; action plan</span>
+                <span id="brief-impact" class="mono-meta"></span>
+              </div>
+              <h3 id="brief-title" class="db-title"></h3>
+              <p id="brief-body" class="db-body"></p>
+              <div id="brief-csv-bars" class="csv-breakdown hidden"></div>
+              <div class="db-questions">
+                <span class="db-q-label">Verification questions to resolve before deciding (tick as you check):</span>
+                <div id="brief-questions-list" class="db-q-list"></div>
+              </div>
+            </div>
+
+            <div class="ai-qa-panel">
+              <div class="qa-head">
+                <span class="act-index">Ask Bisik Local AI Analyst</span>
+                <span class="mono-meta">Grounded BM25F + L2 · Zero cloud · Refuses buy/sell advice</span>
+              </div>
+              <div id="qa-starters" class="qa-starters"></div>
+              <form id="qa-form" class="qa-form">
+                <label class="sr-only" for="qa-input">Ask a question about these financial documents</label>
+                <input id="qa-input" type="text" class="qa-input" maxlength="300" placeholder="Ask about hidden fees, risks, leverage, spending leaks, or what to ask...">
+                <button id="qa-submit" type="submit" class="btn-espresso-sm">Ask AI</button>
+              </form>
+              <div id="qa-answer-box" class="qa-answer-box hidden" aria-live="polite"></div>
+            </div>
+          </div>
         </div>
 
         <!-- COLLAPSIBLE REGULATORY RED FLAGS DRAWER (Zero clutter until opened) -->

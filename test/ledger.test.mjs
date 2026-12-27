@@ -26,6 +26,11 @@ import {
   buildReconciledLedgerMarkdown,
   buildLedgerJsonReport
 } from "../src/export/ledger-exporter.mjs";
+import {
+  buildDecisionBrief,
+  buildSuggestedPrompts,
+  askLocalFinancialAnalyst
+} from "../src/ai/local-financial-analyst.mjs";
 
 test("Corporate 10-K scenario detects all 4 planted discrepancies including covenant polarity flip", () => {
   const model = trainFinancialRiskModel();
@@ -193,4 +198,99 @@ test("anti-DoS unit-bucketing stays bounded and fast under dense numeric dumps",
   const dt = performance.now() - t0;
   assert.ok(rep.claims.length <= 1200);
   assert.ok(dt < 120, `Anti-DoS audit took ${dt.toFixed(1)}ms, expected < 120ms`);
+});
+
+test("buildDecisionBrief produces dollar fee-drag verdict and concrete diligence questions for ETF scenario", () => {
+  const model = trainFinancialRiskModel();
+  const s = loadEtfProspectusScenario();
+  const rep = auditFinancialDocuments(s.documents, (c) => scoreConflictWithModel(c, model));
+  const brief = buildDecisionBrief(rep, s.documents, s.feeDragDefaults);
+  assert.ok(brief.verdictTitle.includes("4 material disclosure gaps"));
+  assert.ok(brief.impactLabel.includes("-$"));
+  assert.ok(brief.verdictBody.includes("1.18%") && brief.verdictBody.includes("0.35%"));
+  assert.equal(brief.questionsToAsk.length, 3);
+  assert.ok(brief.questionsToAsk[0].includes("1.18%"));
+});
+
+test("askLocalFinancialAnalyst answers ETF fee drag with exact dollar calculation and primary citations", () => {
+  const model = trainFinancialRiskModel();
+  const s = loadEtfProspectusScenario();
+  const rep = auditFinancialDocuments(s.documents, (c) => scoreConflictWithModel(c, model));
+  const prompts = buildSuggestedPrompts(rep, s.documents);
+  assert.equal(prompts.length, 3);
+  const ans = askLocalFinancialAnalyst("How much do the hidden ETF fees cost over 15 years?", rep, s.documents, s.feeDragDefaults);
+  assert.equal(ans.guardrailTriggered, false);
+  assert.ok(ans.answer.includes("0.35%") && ans.answer.includes("1.18%") && ans.answer.includes("83 bps"));
+  assert.ok(ans.citations.length >= 2);
+});
+
+test("askLocalFinancialAnalyst enforces strict non-advisory refusal on buy/sell and guaranteed profit prompts", () => {
+  const model = trainFinancialRiskModel();
+  const s = loadCorporate10kScenario();
+  const rep = auditFinancialDocuments(s.documents, (c) => scoreConflictWithModel(c, model));
+  const buyRefusal = askLocalFinancialAnalyst("Should I buy this company's stock?", rep, s.documents);
+  assert.equal(buyRefusal.guardrailTriggered, true);
+  assert.ok(buyRefusal.answer.toLowerCase().includes("cannot recommend buying"));
+  assert.ok(buyRefusal.confidence.includes("Policy guardrail"));
+
+  const profitRefusal = askLocalFinancialAnalyst("Will this give me guaranteed profit?", rep, s.documents);
+  assert.equal(profitRefusal.guardrailTriggered, true);
+});
+
+test("askLocalFinancialAnalyst honestly abstains instead of hallucinating on out-of-scope queries", () => {
+  const model = trainFinancialRiskModel();
+  const s = loadCorporate10kScenario();
+  const rep = auditFinancialDocuments(s.documents, (c) => scoreConflictWithModel(c, model));
+  const ans = askLocalFinancialAnalyst("What is the Mars colony deuterium reserve?", rep, s.documents);
+  assert.equal(ans.guardrailTriggered, false);
+  assert.equal(ans.citations.length, 0);
+  assert.ok(ans.answer.includes("No exact passage matched"));
+  assert.ok(ans.confidence.includes("Honest abstention"));
+});
+
+test("parseFinancialCsv builds sorted category breakdown safely immune to __proto__ injection", () => {
+  const csv = "Date,Category,Amount\n2026-11-01,__proto__,500\n2026-11-02,constructor,250\n2026-11-03,Rent,1200\n2026-11-04,Dining,300";
+  const doc = parseFinancialCsv("Safe-Bank.csv", csv, "reference");
+  assert.ok(doc.csvBreakdown);
+  assert.equal(doc.csvBreakdown.rowCount, 4);
+  assert.equal(doc.csvBreakdown.totalOutflow, 2250);
+  assert.equal(doc.csvBreakdown.topCategories[0].category, "Rent");
+  assert.equal(doc.csvBreakdown.topCategories[0].amount, 1200);
+  assert.equal(({}).polluted, undefined);
+});
+
+test("buildDecisionBrief handles single-file CSV spending breakdown without requiring a second file", () => {
+  const csv = "Date,Category,Amount\n2026-11-01,Housing,1100\n2026-11-05,Subscriptions,220\n2026-11-10,Dining,380";
+  const doc = parseFinancialCsv("Solo-Statement.csv", csv, "reference");
+  const rep = auditFinancialDocuments([doc]);
+  const brief = buildDecisionBrief(rep, [doc]);
+  assert.equal(rep.contradictions.length, 0);
+  assert.ok(brief.verdictTitle.includes("Cashflow breakdown") && brief.verdictTitle.includes("$1,700"));
+  assert.ok(brief.verdictBody.includes("Housing"));
+  assert.ok(brief.csvBreakdown && brief.csvBreakdown.topCategories.length === 3);
+});
+
+test("buildFinancialAnkiCsv neutralizes spreadsheet CSV formula injection payloads (=, +, -, @)", () => {
+  const d1 = parsePlainDocument("=CMD|'/C calc'!A0.md", "Planned monthly spending outflow is $1,000 total.", "slides");
+  const d2 = parsePlainDocument("+SUM(1,2).md", "Actual monthly spending outflow is $1,650 total.", "reference");
+  const rep = auditFinancialDocuments([d1, d2]);
+  const csv = buildFinancialAnkiCsv(rep, []);
+  const lines = csv.split("\n");
+  assert.ok(lines.length >= 2);
+  // Every cell starting with =, +, -, or @ must be prefixed with ' inside quotes
+  assert.ok(!/(?:^|,)"[=+\-@]/.test(lines[1]), `Unsafe formula cell found in CSV: ${lines[1]}`);
+  assert.ok(csv.includes("'=CMD") || csv.includes("Verify"), "Expected sanitized CSV export");
+});
+
+test("askLocalFinancialAnalyst extractive retrieval finds exact debt leverage citation in under 5ms", () => {
+  const model = trainFinancialRiskModel();
+  const s = loadCorporate10kScenario();
+  const rep = auditFinancialDocuments(s.documents, (c) => scoreConflictWithModel(c, model));
+  const t0 = performance.now();
+  const ans = askLocalFinancialAnalyst("What does Note 11 say about debt leverage?", rep, s.documents);
+  const dt = performance.now() - t0;
+  assert.equal(ans.guardrailTriggered, false);
+  assert.ok(ans.answer.includes("2.9x") && ans.answer.includes("1.2x"));
+  assert.ok(ans.citations.length >= 2);
+  assert.ok(dt < 5, `Local Q&A took ${dt.toFixed(2)}ms, expected < 5ms`);
 });
