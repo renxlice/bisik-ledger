@@ -30,6 +30,8 @@ import { createFinancialVault3D } from "./src/ui/vault-3d.mjs";
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
+const TOUR_STORAGE_KEY = "bisik_ledger_tour_v3_seen";
+
 const SCENARIOS = {
   corporate: loadCorporate10kScenario,
   etf: loadEtfProspectusScenario,
@@ -37,9 +39,9 @@ const SCENARIOS = {
 };
 
 const SCENARIO_TITLES = {
-  corporate: "Company deck vs. audited 10-K",
-  etf: "ETF flyer vs. statutory prospectus",
-  cashflow: "Personal budget vs. bank CSV"
+  corporate: "Company Deck vs. Audited Form 10-K",
+  etf: "ETF Flyer vs. Statutory Prospectus",
+  cashflow: "Monthly Budget vs. Q4 Bank CSV"
 };
 
 const DEFAULT_FEE_SIM = {
@@ -58,9 +60,9 @@ const state = {
   workingDocs: [],
   audit: null,
   appliedPatches: [],
-  activeView: "findings",
-  listFilter: "mismatches",
   selectedId: null,
+  showRedFlags: false,
+  activeExportTab: "checklist",
   feeSim: { ...DEFAULT_FEE_SIM },
   model: null,
   evaluation: null,
@@ -102,60 +104,53 @@ function shortMetricName(metric) {
     "Monthly Spending / Burn": "Monthly spending",
     "Emergency Fund Runway": "Emergency runway",
     "Credit APR / Interest Rate": "Credit card APR",
-    "Risk & Compliance Disclosure Flip": "Risk wording flip"
+    "Risk & Compliance Disclosure Flip": "Risk disclosure"
   };
   return map[metric] || metric;
 }
 
 function buildHumanHeadline(item, isVerified) {
-  const rawA = item.claimA?.rawValue || item.beforeValue || "";
-  const rawB = item.claimB?.rawValue || item.afterValue || "";
-  if (isVerified) {
-    return `${shortMetricName(item.metric)} verified at ${rawB}`;
-  }
-  if (item.kind === "polarity") {
-    return "Marketing claim downplays risk warned about in official filing";
-  }
+  const rawA = item.claimA?.rawValue || "";
+  const rawB = item.claimB?.rawValue || "";
+  if (isVerified) return `${shortMetricName(item.metric)} verified at ${rawB}.`;
+  if (item.kind === "polarity") return "Marketing copy downplays a risk disclosed in the official filing.";
+
   const dVal = item.claimA?.value;
   const rVal = item.claimB?.value;
   if (Number.isFinite(dVal) && Number.isFinite(rVal) && dVal !== 0) {
     if (item.domainId === "expense_ratio" && rVal > dVal) {
-      const mult = (rVal / Math.max(0.01, dVal)).toFixed(1);
-      return `Annual fund fee is ${mult}x higher in the official prospectus`;
+      return `Annual fund fee is ${(rVal / Math.max(0.01, dVal)).toFixed(1)}x higher in the statutory prospectus.`;
     }
     if (item.domainId === "monthly_spending" && rVal > dVal) {
-      const extra = Math.round(rVal - dVal).toLocaleString("en-US");
-      return `Actual bank spending is $${extra}/mo higher than planned`;
+      return `Actual bank spending is $${Math.round(rVal - dVal).toLocaleString("en-US")}/mo higher than planned.`;
     }
     if (item.domainId === "interest_apr" && rVal > dVal) {
-      return `Actual card APR is ${item.deltaFormatted} higher than assumed`;
+      return `Actual card APR is ${item.deltaFormatted} higher than assumed.`;
     }
     if (item.domainId === "leverage" && rVal > dVal) {
-      return `True debt leverage is ${rawB} instead of ${rawA}`;
+      return `True debt leverage stands at ${rawB} rather than ${rawA}.`;
     }
-    if (rVal < dVal) {
-      return `${shortMetricName(item.metric)} is ${item.deltaFormatted} lower in the official filing`;
-    }
-    return `${shortMetricName(item.metric)} is ${item.deltaFormatted} higher in the official filing`;
+    if (rVal < dVal) return `${shortMetricName(item.metric)} is ${item.deltaFormatted} lower in the official filing.`;
+    return `${shortMetricName(item.metric)} is ${item.deltaFormatted} higher in the official filing.`;
   }
-  return `${shortMetricName(item.metric)} differs between the two documents`;
+  return `${shortMetricName(item.metric)} differs across the two documents.`;
 }
 
 function buildPlainGuidance(item, isVerified) {
-  const locA = item.claimA?.location || item.location || "draft";
-  const locB = item.claimB?.location || item.sourceLocation || "official filing";
-  const rawA = item.claimA?.rawValue || item.beforeValue || "";
-  const rawB = item.claimB?.rawValue || item.afterValue || "";
+  const locA = item.claimA?.location || "draft";
+  const locB = item.claimB?.location || "official filing";
+  const rawA = item.claimA?.rawValue || "";
+  const rawB = item.claimB?.rawValue || "";
   if (isVerified) {
     return `Recorded ${rawB} from ${locB} in place of ${rawA} (${locA}). Always confirm directly with the primary filing before deciding.`;
   }
   if (item.kind === "polarity") {
-    return `Read ${locB} carefully before relying on the reassuring wording in ${locA}.`;
+    return `Inspect ${locB} carefully before relying on the reassuring wording in ${locA}.`;
   }
-  return `Check whether ${rawB} in ${locB} is the audited figure before relying on ${rawA} from ${locA}.`;
+  return `Confirm whether ${rawB} in ${locB} is the audited number before relying on ${rawA} from ${locA}.`;
 }
 
-function highlightVerbatim(text, token, cls) {
+function underlineToken(text, token, cls) {
   const s = String(text || "");
   if (!token) return esc(s);
   const idx = s.indexOf(token);
@@ -163,12 +158,9 @@ function highlightVerbatim(text, token, cls) {
   return `${esc(s.slice(0, idx))}<span class="${cls}">${esc(token)}</span>${esc(s.slice(idx + token.length))}`;
 }
 
-function setSkeletonVisible(show) {
-  $("#stage-skeleton")?.classList.toggle("hidden", !show);
-  $$(".stage-view").forEach((v) => {
-    if (show) v.classList.remove("is-active");
-    else v.classList.toggle("is-active", v.id === `view-${state.activeView}`);
-  });
+function setSkeleton(show) {
+  $("#xray-skeleton")?.classList.toggle("hidden", !show);
+  $("#xray-stage")?.classList.toggle("hidden", show);
 }
 
 function computeFeeSim() {
@@ -212,7 +204,7 @@ function loadScenario(key, withSkeleton = true) {
     state.originalDocs = structuredClone(sc.documents);
     state.workingDocs = structuredClone(sc.documents);
     state.appliedPatches = [];
-    state.listFilter = "mismatches";
+    state.showRedFlags = false;
     state.audit = runLocalAudit(state.workingDocs);
     state.selectedId = state.audit.contradictions[0]?.id || null;
     syncFeeSimFromAudit(sc.feeDragDefaults);
@@ -220,11 +212,11 @@ function loadScenario(key, withSkeleton = true) {
   };
 
   if (withSkeleton) {
-    setSkeletonVisible(true);
+    setSkeleton(true);
     setTimeout(() => {
       apply();
-      setSkeletonVisible(false);
-    }, 200);
+      setSkeleton(false);
+    }, 210);
   } else {
     apply();
   }
@@ -232,9 +224,9 @@ function loadScenario(key, withSkeleton = true) {
 
 function runAuditAndRender() {
   state.audit = runLocalAudit(state.workingDocs);
-  const allItems = getUnifiedFindings();
-  if (!allItems.some((x) => x.id === state.selectedId)) {
-    state.selectedId = allItems[0]?.id || null;
+  const all = getUnifiedFindings();
+  if (!all.some((x) => x.id === state.selectedId)) {
+    state.selectedId = all[0]?.id || null;
   }
   renderAll();
 }
@@ -270,22 +262,13 @@ function getUnifiedFindings() {
   return [...open, ...done];
 }
 
-function switchView(viewName) {
-  state.activeView = viewName;
-  $$(".rail-nav-item").forEach((b) => b.classList.toggle("is-active", b.dataset.view === viewName));
-  $$(".mbn-item").forEach((b) => b.classList.toggle("is-active", b.dataset.view === viewName));
-  $$(".stage-view").forEach((v) => v.classList.toggle("is-active", v.id === `view-${viewName}`));
-  if (viewName === "fees") renderFeeCalculator();
-  if (viewName === "accuracy") renderAccuracyLab();
-  if (viewName === "export") renderExports();
-}
-
 function renderAll() {
-  renderChrome();
-  renderFindings();
+  renderVerifyStrip();
+  renderXrayStage();
+  renderRedFlagsDrawer();
   renderFeeCalculator();
-  renderAccuracyLab();
-  renderExports();
+  renderProofBroadsheet();
+  renderExportSheet();
   state.vault3d?.setAuditState(
     state.audit?.summary?.integrityScore ?? 100,
     state.audit?.contradictions || [],
@@ -293,261 +276,202 @@ function renderAll() {
   );
 }
 
-function renderChrome() {
-  const openCount = state.audit?.contradictions?.length || 0;
-  const doneCount = state.appliedPatches.length;
-  const totalCount = openCount + doneCount;
-  const score = state.audit?.summary?.integrityScore ?? 100;
-
-  $$(".rail-scenario").forEach((b) => b.classList.toggle("is-active", !state.isCustomUpload && b.dataset.scenario === state.scenarioKey));
-  $$(".m-pill[data-scenario]").forEach((b) => b.classList.toggle("is-active", !state.isCustomUpload && b.dataset.scenario === state.scenarioKey));
-
-  $("#stage-title").textContent = state.title;
-  $("#btn-clear-uploads").classList.toggle("hidden", !state.isCustomUpload);
-
-  const filesRow = $("#loaded-files-row");
-  filesRow.innerHTML = state.workingDocs.map((d) => {
-    const unit = d.role === "slides" ? "slides" : "pg";
-    return `<span class="file-pill">${esc(d.name)}<span>${d.pages.length} ${unit}</span></span>`;
-  }).join("");
-
-  $("#sp-label").textContent = totalCount > 0 ? `${doneCount} of ${totalCount} verified` : "No mismatches detected";
-  $("#sp-score").textContent = `${score}/100`;
-  const fill = $("#sp-fill");
-  fill.style.width = `${Math.max(8, score)}%`;
-  fill.classList.toggle("is-ok", openCount === 0);
-
-  const badge = $("#prism-badge");
-  badge.textContent = openCount === 0 ? "All verified" : `${openCount} mismatch${openCount === 1 ? "" : "es"}`;
-  badge.classList.toggle("is-ok", openCount === 0);
-  badge.classList.toggle("is-alert", openCount > 0);
-
-  $("#nav-count-findings").textContent = String(openCount);
-  const feeRes = computeFeeSim();
-  $("#nav-meta-fees").textContent = `-$${Math.round(feeRes.totalFeeDragDollar).toLocaleString("en-US")}`;
-}
-
-function renderFindings() {
-  const items = getUnifiedFindings();
+function renderVerifyStrip() {
   const open = state.audit?.contradictions || [];
   const flags = state.audit?.redFlags || [];
-  const numericOpen = open.filter((c) => c.kind === "numeric").length;
-  const polarityOpen = open.filter((c) => c.kind === "polarity").length;
+  const done = state.appliedPatches.length;
+  const total = open.length + done;
+  const score = state.audit?.summary?.integrityScore ?? 100;
+  const elapsed = state.audit?.summary?.elapsedMs ?? 0.3;
 
-  const statM = $("#stat-mismatches");
-  statM.textContent = String(open.length);
-  statM.classList.toggle("is-ok", open.length === 0);
-  $("#stat-mismatches-sub").textContent = open.length === 0
-    ? `${state.appliedPatches.length} verified locally`
-    : `${numericOpen} numeric · ${polarityOpen} risk flip`;
+  $$(".chooser-item[data-scenario]").forEach((b) => {
+    b.classList.toggle("is-active", !state.isCustomUpload && b.dataset.scenario === state.scenarioKey);
+  });
 
-  const topGap = open.find((c) => c.kind === "numeric");
-  const statL = $("#stat-largest");
-  if (topGap) {
-    statL.textContent = topGap.deltaFormatted.replace(" percentage points", " pp").replace(" leverage gap", "");
-    statL.className = "sc-val is-alert";
-    $("#stat-largest-sub").textContent = `${topGap.claimA.rawValue} vs. ${topGap.claimB.rawValue}`;
-  } else {
-    statL.textContent = "0";
-    statL.className = "sc-val is-ok";
-    $("#stat-largest-sub").textContent = "All numbers aligned";
-  }
-  $("#stat-speed").textContent = `${state.audit?.summary?.elapsedMs ?? 0.3} ms`;
+  $("#btn-clear-uploads").classList.toggle("hidden", !state.isCustomUpload);
+  $("#live-audit-meta").textContent = `Local browser parse · ${elapsed} ms · 0 bytes uploaded`;
 
-  $("#lt-mismatch-count").textContent = String(open.length);
-  $("#lt-flag-count").textContent = String(flags.length);
-  $("#filter-mismatches").classList.toggle("is-active", state.listFilter === "mismatches");
-  $("#filter-redflags").classList.toggle("is-active", state.listFilter === "redflags");
+  const prismStatus = $("#prism-status");
+  prismStatus.textContent = open.length === 0 ? "All figures aligned" : `${open.length} difference${open.length === 1 ? "" : "s"} flagged`;
+  prismStatus.classList.toggle("is-ok", open.length === 0);
 
-  const listEl = $("#findings-list");
-  const footerEl = $("#findings-list-footer");
+  const big = $("#vs-open-num");
+  big.textContent = String(open.length);
+  big.classList.toggle("is-ok", open.length === 0);
 
-  if (state.listFilter === "redflags") {
-    if (!flags.length) {
-      listEl.innerHTML = `<div class="f-row"><span class="fr-title">No regulatory red flags detected</span></div>`;
-      footerEl.innerHTML = "";
-    } else {
-      listEl.innerHTML = flags.map((f, idx) => `
-        <button type="button" class="f-row ${idx === 0 ? "is-active" : ""}" data-flag-idx="${idx}">
-          <div class="fr-top">
-            <span class="fr-title-wrap"><span class="fr-dot"></span><span class="fr-title">${esc(f.type)}</span></span>
-          </div>
-          <div class="fr-diff">${esc(f.location)}</div>
-        </button>`).join("");
-      footerEl.innerHTML = "";
-      renderRedFlagDetail(flags[0]);
-      listEl.querySelectorAll("[data-flag-idx]").forEach((btn) => {
-        btn.addEventListener("click", () => {
-          listEl.querySelectorAll(".f-row").forEach((r) => r.classList.remove("is-active"));
-          btn.classList.add("is-active");
-          renderRedFlagDetail(flags[Number(btn.dataset.flagIdx)]);
-        });
-      });
-    }
-    return;
-  }
+  $("#vs-title").textContent = open.length === 0
+    ? "All numeric differences verified"
+    : `${open.length} difference${open.length === 1 ? "" : "s"} flagged in ${state.title}`;
+  $("#vs-files").textContent = state.workingDocs.map((d) => `${d.name} (${d.pages.length})`).join("  vs.  ");
+
+  $("#vsp-label").textContent = total > 0 ? `${done} of ${total} verified` : "Clean comparison";
+  $("#vsp-score").textContent = `Integrity ${score} / 100`;
+  const fill = $("#vsp-fill");
+  fill.style.width = `${Math.max(8, score)}%`;
+  fill.classList.toggle("is-ok", open.length === 0);
+
+  $("#rf-count").textContent = String(flags.length);
+  const numericOpenCount = open.filter((c) => c.kind === "numeric").length;
+  const btnAll = $("#btn-verify-all");
+  btnAll.classList.toggle("hidden", numericOpenCount === 0);
+  btnAll.textContent = `Accept all ${numericOpenCount} audited figure${numericOpenCount === 1 ? "" : "s"}`;
+  $("#btn-reset-all").classList.toggle("hidden", done === 0);
+}
+
+function updateFilmstripIndicator() {
+  const active = $("#finding-filmstrip .fs-tab.is-active");
+  const ind = $("#filmstrip-indicator");
+  if (!active || !ind) return;
+  ind.style.width = `${active.offsetWidth}px`;
+  ind.style.transform = `translateX(${active.offsetLeft}px)`;
+}
+
+function renderXrayStage() {
+  const items = getUnifiedFindings();
+  const strip = $("#finding-filmstrip");
+  const canvas = $("#xray-canvas");
 
   if (!items.length) {
-    listEl.innerHTML = `<div class="f-row"><span class="fr-title">No contradictions found</span></div>`;
-    footerEl.innerHTML = "";
-    $("#finding-detail").innerHTML = `
-      <div class="fd-head">
-        <div class="fd-meta"><span class="fd-tag is-ok">Clean check</span></div>
-        <h3 class="fd-headline">No conflicting numbers were detected</h3>
-      </div>
-      <p class="fds-quote">All comparable numbers across the loaded documents match within standard rounding tolerance. Always double-check scanned tables or footnotes manually.</p>`;
+    strip.innerHTML = "";
+    $("#filmstrip-indicator").style.width = "0px";
+    canvas.innerHTML = `
+      <div class="xc-kicker"><strong class="is-ok">Verified clean</strong><span>0 conflicting figures detected</span></div>
+      <h3 class="xc-headline">No numerical discrepancies were found across these files.</h3>
+      <p class="xc-quote">All comparable metrics aligned within rounding tolerance. Always double-check image-only scans and legal footnotes manually.</p>`;
     return;
   }
 
-  listEl.innerHTML = items.map((item) => {
+  strip.innerHTML = items.map((item, i) => {
     const active = item.id === state.selectedId;
-    const icon = item.isVerified
-      ? `<span class="fr-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>`
-      : `<span class="fr-dot" aria-hidden="true"></span>`;
-    const locShort = `${item.claimA?.unitLabel || "Slide"} ${item.claimA?.page ?? ""}`.trim();
-    const shortOld = item.kind === "polarity" ? "Claims low risk" : item.claimA.rawValue;
-    const shortNew = item.kind === "polarity" ? "Warns of risk" : item.claimB.rawValue;
+    const num = String(i + 1).padStart(2, "0");
+    const diffShort = item.isVerified
+      ? "Verified"
+      : item.kind === "polarity"
+        ? "Risk flip"
+        : `${item.claimA.rawValue} -> ${item.claimB.rawValue}`;
     return `
-      <button type="button" class="f-row ${active ? "is-active" : ""} ${item.isVerified ? "is-verified" : ""}" data-id="${esc(item.id)}" role="option" aria-selected="${active}">
-        <div class="fr-top">
-          <span class="fr-title-wrap">${icon}<span class="fr-title">${esc(shortMetricName(item.metric))}</span></span>
-          <span class="fr-loc">${esc(locShort)}</span>
-        </div>
-        <div class="fr-diff">
-          <span class="fr-old">${esc(shortOld)}</span>
-          <span>&rarr;</span>
-          <span class="fr-new">${esc(shortNew)}</span>
-        </div>
+      <button type="button" class="fs-tab ${active ? "is-active" : ""} ${item.isVerified ? "is-verified" : ""}" data-id="${esc(item.id)}" role="tab" aria-selected="${active}">
+        <span class="fs-idx">${num}</span>
+        <span>${esc(shortMetricName(item.metric))}</span>
+        <span class="fs-diff">${esc(diffShort)}</span>
       </button>`;
   }).join("");
 
-  listEl.querySelectorAll("[data-id]").forEach((btn) => {
+  strip.querySelectorAll("[data-id]").forEach((btn) => {
     btn.addEventListener("click", () => {
       state.selectedId = btn.dataset.id;
-      renderFindings();
+      renderXrayStage();
     });
   });
 
-  const numericOpenItems = open.filter((c) => c.kind === "numeric");
-  footerEl.innerHTML = `
-    ${numericOpenItems.length > 0 ? `<button id="btn-verify-all" type="button" class="btn btn-primary btn-sm">Verify all ${numericOpenItems.length}</button>` : ""}
-    ${state.appliedPatches.length > 0 ? `<button id="btn-reset-patches" type="button" class="text-btn">Reset all</button>` : ""}
-  `;
-  $("#btn-verify-all")?.addEventListener("click", verifyAllRemaining);
-  $("#btn-reset-patches")?.addEventListener("click", resetAllPatches);
+  requestAnimationFrame(updateFilmstripIndicator);
 
   const selected = items.find((i) => i.id === state.selectedId) || items[0];
-  renderFindingDetail(selected, items);
-}
+  const idx = items.findIndex((i) => i.id === selected.id);
+  const riskPct = selected.mlRisk?.probabilityPct ?? 85;
+  const isNumeric = selected.kind !== "polarity";
+  const hasFeeGap = selected.domainId === "expense_ratio";
 
-function renderRedFlagDetail(flag) {
-  $("#finding-detail").innerHTML = `
-    <div class="fd-head">
-      <div class="fd-meta">
-        <span class="fd-tag">Disclosure red flag</span>
-        <span>${esc(flag.location)}</span>
-      </div>
-      <h3 class="fd-headline">${esc(flag.type)}</h3>
-    </div>
-    <div class="fd-sheet">
-      <div class="fds-label"><span class="fds-role">Flagged statement</span><span class="fds-source">${esc(flag.location)}</span></div>
-      <p class="fds-quote">${esc(flag.sentence)}</p>
-    </div>
-    <div class="fd-guidance"><strong>Why this matters:</strong> ${esc(flag.guidance)}</div>`;
-}
-
-function renderFindingDetail(item, allItems) {
-  const idx = allItems.findIndex((x) => x.id === item.id);
-  const riskPct = item.mlRisk?.probabilityPct ?? 85;
-  const isNumeric = item.kind !== "polarity";
-  const hasFeeJump = item.domainId === "expense_ratio";
-
-  const contribHtml = (item.mlRisk?.contributions || [])
-    .map((c) => `<span class="ml-chip"><strong>${c.contribution >= 0 ? "+" : ""}${c.contribution.toFixed(2)}</strong> ${esc(c.label)}</span>`)
+  const factorsHtml = (selected.mlRisk?.contributions || [])
+    .map((c) => `<div class="ml-factor-row"><span>${esc(c.label)}</span><strong>${c.contribution >= 0 ? "+" : ""}${c.contribution.toFixed(2)}</strong></div>`)
     .join("");
 
-  $("#finding-detail").innerHTML = `
-    <div class="fd-head">
-      <div class="fd-meta">
-        <span class="fd-tag ${item.isVerified ? "is-ok" : ""}">${item.isVerified ? "Verified" : `${riskPct}% material risk`}</span>
-        <span>${esc(shortMetricName(item.metric))} · ${esc(item.deltaFormatted)}</span>
-      </div>
-      <h3 class="fd-headline">${esc(buildHumanHeadline(item, item.isVerified))}</h3>
+  canvas.innerHTML = `
+    <div class="xc-kicker">
+      <strong class="${selected.isVerified ? "is-ok" : ""}">${selected.isVerified ? "Verified against official filing" : `L2 risk score ${riskPct}%`}</strong>
+      <span>${esc(shortMetricName(selected.metric))} · ${esc(selected.deltaFormatted)}</span>
     </div>
 
-    <div class="fd-sheets">
-      <div class="fd-sheet">
-        <div class="fds-label">
-          <span class="fds-role">What the draft claims</span>
-          <span class="fds-source">${esc(item.claimA.location)}</span>
+    <h3 class="xc-headline">${esc(buildHumanHeadline(selected, selected.isVerified))}</h3>
+
+    <div class="xc-split">
+      <div class="xc-side is-left">
+        <div>
+          <div class="xc-role">What the draft or marketing sheet claims</div>
+          <div class="xc-source">${esc(selected.claimA.location)}</div>
         </div>
-        <div class="fds-val-row">
-          ${item.isVerified
-            ? `<span class="fd-val is-struck">${esc(item.claimA.rawValue)}</span><span class="fd-val is-ok">${esc(item.claimB.rawValue)}</span>`
-            : `<span class="fd-val">${esc(item.claimA.rawValue)}</span>`}
+        <div class="xc-num-row">
+          ${selected.isVerified
+            ? `<span class="xc-num is-struck">${esc(selected.claimA.rawValue)}</span><span class="xc-num is-ok">${esc(selected.claimB.rawValue)}</span>`
+            : `<span class="xc-num">${esc(selected.claimA.rawValue)}</span>`}
         </div>
-        <p class="fds-quote">${highlightVerbatim(item.claimA.sentence, item.claimA.rawValue, item.isVerified ? "hl-official" : "hl-claim")}</p>
+        <p class="xc-quote">${underlineToken(selected.claimA.sentence, selected.claimA.rawValue, selected.isVerified ? "ul-official" : "ul-claim")}</p>
       </div>
 
-      <div class="fd-sheet is-official">
-        <div class="fds-label">
-          <span class="fds-role">What the official filing says</span>
-          <span class="fds-source">${esc(item.claimB.location)}</span>
+      <div class="xc-axis" aria-hidden="true">
+        <span class="xc-arrow">&rarr;</span>
+      </div>
+
+      <div class="xc-side is-right">
+        <div>
+          <div class="xc-role">What the official filing records</div>
+          <div class="xc-source">${esc(selected.claimB.location)}</div>
         </div>
-        <div class="fds-val-row">
-          <span class="fd-val is-ok">${esc(item.claimB.rawValue)}</span>
+        <div class="xc-num-row">
+          <span class="xc-num is-ok">${esc(selected.claimB.rawValue)}</span>
         </div>
-        <p class="fds-quote">${highlightVerbatim(item.claimB.sentence, item.claimB.rawValue, "hl-official")}</p>
+        <p class="xc-quote">${underlineToken(selected.claimB.sentence, selected.claimB.rawValue, "ul-official")}</p>
       </div>
     </div>
 
-    <div class="fd-guidance">
-      <strong>What to verify:</strong> ${esc(buildPlainGuidance(item, item.isVerified))}
+    <div class="xc-guidance">
+      <strong>Next step:</strong> ${esc(buildPlainGuidance(selected, selected.isVerified))}
     </div>
 
-    ${contribHtml ? `
-    <details class="ml-details">
+    ${factorsHtml ? `
+    <details class="ml-accordion">
       <summary>
-        <span>See why our L2 model scored this ${riskPct}% risk</span>
-        <span class="ml-summary-right">Zero-LLM weights &#9662;</span>
+        <span>Inspect how our transparent L2 model scored this ${riskPct}% risk</span>
+        <span class="ml-sum-meta">Zero-LLM linear weights &#9662;</span>
       </summary>
-      <div class="ml-chips">${contribHtml}</div>
+      <div class="ml-factors">${factorsHtml}</div>
     </details>` : ""}
 
-    <div class="fd-footer">
-      <div class="fd-actions">
-        ${isNumeric && !item.isVerified
-          ? `<button id="btn-verify-one" type="button" class="btn btn-accent btn-sm">Record ${esc(item.claimB.rawValue)} as verified</button>`
-          : item.isVerified
-            ? `<button id="btn-undo-one" type="button" class="btn btn-secondary btn-sm">Undo verification</button>`
-            : `<button id="btn-jump-accuracy" type="button" class="btn btn-secondary btn-sm">Inspect AI model</button>`}
-        ${hasFeeJump ? `<button id="btn-open-fee-calc" type="button" class="btn btn-secondary btn-sm">See 15-year fee impact</button>` : ""}
+    <div class="xc-foot">
+      <div class="xc-actions">
+        ${isNumeric && !selected.isVerified
+          ? `<button id="btn-accept-one" type="button" class="btn-espresso-sm">Accept official ${esc(selected.claimB.rawValue)}</button>`
+          : selected.isVerified
+            ? `<button id="btn-undo-one" type="button" class="btn-hairline-sm">Undo verification</button>`
+            : `<a href="#act-proof" class="btn-hairline-sm">Inspect AI benchmark</a>`}
+        ${hasFeeGap ? `<a href="#act-fees" class="link-action">Calculate 15-year fee drag &darr;</a>` : ""}
       </div>
-      <div class="fd-pager">
-        <span>${idx + 1} / ${allItems.length}</span>
-        <button id="btn-prev-finding" type="button" class="btn btn-secondary btn-sm" ${idx <= 0 ? "disabled" : ""}>Prev</button>
-        <button id="btn-next-finding" type="button" class="btn btn-secondary btn-sm" ${idx >= allItems.length - 1 ? "disabled" : ""}>Next</button>
+      <div class="xc-pager">
+        <button id="btn-prev-item" type="button" class="btn-hairline-sm" ${idx <= 0 ? "disabled" : ""}>Prev</button>
+        <span>${idx + 1} / ${items.length}</span>
+        <button id="btn-next-item" type="button" class="btn-hairline-sm" ${idx >= items.length - 1 ? "disabled" : ""}>Next</button>
       </div>
     </div>`;
 
-  $("#btn-verify-one")?.addEventListener("click", () => verifySingleFinding(item));
-  $("#btn-undo-one")?.addEventListener("click", () => undoSinglePatch(item.id));
-  $("#btn-jump-accuracy")?.addEventListener("click", () => switchView("accuracy"));
-  $("#btn-open-fee-calc")?.addEventListener("click", () => switchView("fees"));
-  $("#btn-prev-finding")?.addEventListener("click", () => {
-    if (idx > 0) { state.selectedId = allItems[idx - 1].id; renderFindings(); }
+  $("#btn-accept-one")?.addEventListener("click", () => acceptSingleFinding(selected));
+  $("#btn-undo-one")?.addEventListener("click", () => undoSinglePatch(selected.id));
+  $("#btn-prev-item")?.addEventListener("click", () => {
+    if (idx > 0) { state.selectedId = items[idx - 1].id; renderXrayStage(); }
   });
-  $("#btn-next-finding")?.addEventListener("click", () => {
-    if (idx < allItems.length - 1) { state.selectedId = allItems[idx + 1].id; renderFindings(); }
+  $("#btn-next-item")?.addEventListener("click", () => {
+    if (idx < items.length - 1) { state.selectedId = items[idx + 1].id; renderXrayStage(); }
   });
 }
 
-function verifySingleFinding(item) {
-  const res = applyFinancialReconciliation(state.workingDocs, item);
-  if (!res.patch) {
-    showToast("Could not locate exact token to patch.");
+function renderRedFlagsDrawer() {
+  const drawer = $("#redflags-drawer");
+  const flags = state.audit?.redFlags || [];
+  drawer.classList.toggle("hidden", !state.showRedFlags);
+  if (!state.showRedFlags) return;
+  if (!flags.length) {
+    drawer.innerHTML = `<p class="mono-meta">No regulatory wording red flags detected in these files.</p>`;
     return;
   }
+  drawer.innerHTML = flags.map((f) => `
+    <div class="rf-item">
+      <div><strong>${esc(f.type)}</strong><small>${esc(f.location)}</small></div>
+      <div><p>${esc(f.sentence)}</p><p class="mono-meta">${esc(f.guidance)}</p></div>
+    </div>`).join("");
+}
+
+function acceptSingleFinding(item) {
+  const res = applyFinancialReconciliation(state.workingDocs, item);
+  if (!res.patch) { showToast("Could not locate exact token to reconcile."); return; }
   state.workingDocs = res.documents;
   state.appliedPatches.push({
     ...res.patch,
@@ -561,15 +485,15 @@ function verifySingleFinding(item) {
     sourceSnippet: item.claimB.sentence,
     mlRisk: item.mlRisk
   });
-  showToast(`Recorded ${item.claimB.rawValue} for ${shortMetricName(item.metric)}`);
+  showToast(`Verified ${shortMetricName(item.metric)} at ${item.claimB.rawValue}`);
   runAuditAndRender();
 }
 
 function undoSinglePatch(conflictId) {
-  const remaining = state.appliedPatches.filter((p) => p.conflictId !== conflictId);
+  const keep = state.appliedPatches.filter((p) => p.conflictId !== conflictId);
   state.workingDocs = structuredClone(state.originalDocs);
   state.appliedPatches = [];
-  for (const p of remaining) {
+  for (const p of keep) {
     const r = applyFinancialReconciliation(state.workingDocs, {
       id: p.conflictId,
       kind: "numeric",
@@ -577,18 +501,15 @@ function undoSinglePatch(conflictId) {
       claimA: { docName: p.docName, page: p.pageA, location: p.location, rawValue: p.beforeValue },
       claimB: { docName: p.sourceDocName, page: p.pageB, location: p.sourceLocation, rawValue: p.afterValue }
     });
-    if (r.patch) {
-      state.workingDocs = r.documents;
-      state.appliedPatches.push(p);
-    }
+    if (r.patch) { state.workingDocs = r.documents; state.appliedPatches.push(p); }
   }
   showToast("Verification undone");
   runAuditAndRender();
 }
 
-function verifyAllRemaining() {
+function acceptAllRemaining() {
   const openNumeric = (state.audit?.contradictions || []).filter((c) => c.kind === "numeric");
-  let count = 0;
+  let n = 0;
   for (const c of openNumeric) {
     const r = applyFinancialReconciliation(state.workingDocs, c);
     if (r.patch) {
@@ -605,17 +526,10 @@ function verifyAllRemaining() {
         sourceSnippet: c.claimB.sentence,
         mlRisk: c.mlRisk
       });
-      count++;
+      n++;
     }
   }
-  if (count > 0) showToast(`Verified ${count} audited figures`);
-  runAuditAndRender();
-}
-
-function resetAllPatches() {
-  state.workingDocs = structuredClone(state.originalDocs);
-  state.appliedPatches = [];
-  showToast("Reset to original loaded documents");
+  if (n > 0) showToast(`Verified ${n} official figures`);
   runAuditAndRender();
 }
 
@@ -624,16 +538,17 @@ function renderFeeCalculator() {
   $("#lbl-principal").textContent = `$${state.feeSim.principal.toLocaleString("en-US")}`;
   $("#lbl-years").textContent = `${state.feeSim.years} years`;
   $("#lbl-growth").textContent = `${state.feeSim.hypotheticalGrowthPct.toFixed(1)}% / yr`;
-  $("#fee-drag-callout").textContent = `-$${Math.round(sim.totalFeeDragDollar).toLocaleString("en-US")} lost to hidden fees`;
+  $("#fee-drag-big").textContent = `-$${Math.round(sim.totalFeeDragDollar).toLocaleString("en-US")}`;
+  $("#fee-drag-sub").textContent = `silent drag over ${state.feeSim.years} years on $${state.feeSim.principal.toLocaleString("en-US")} (${sim.feeSpreadBps} bps gap)`;
   $("#fc-leg-a").textContent = `Headline ${state.feeSim.marketingFeePct.toFixed(2)}% fee`;
   $("#fc-leg-b").textContent = `Official ${state.feeSim.auditedFeePct.toFixed(2)}% fee`;
   $("#fee-end-headline").textContent = `$${Math.round(sim.finalMarketingValue).toLocaleString("en-US")}`;
   $("#fee-end-audited").textContent = `$${Math.round(sim.finalAuditedValue).toLocaleString("en-US")}`;
   $("#fee-end-diff").textContent = `-$${Math.round(sim.totalFeeDragDollar).toLocaleString("en-US")}`;
-  $("#fee-math-note").textContent = `Compares a ${state.feeSim.marketingFeePct.toFixed(2)}% headline fee vs. ${state.feeSim.auditedFeePct.toFixed(2)}% total expense ratio (${sim.feeSpreadBps} bps gap) at a constant ${state.feeSim.hypotheticalGrowthPct.toFixed(1)}% gross rate. Educational math only; markets do not compound at fixed rates.`;
+  $("#fee-math-note").textContent = `Illustrates pure compounding math between a ${state.feeSim.marketingFeePct.toFixed(2)}% headline fee and ${state.feeSim.auditedFeePct.toFixed(2)}% total annual expense ratio at a constant ${state.feeSim.hypotheticalGrowthPct.toFixed(1)}% gross rate. Not a return forecast or investment advice.`;
 
   const svg = $("#fee-drag-svg");
-  const W = 600, H = 280, padL = 56, padR = 20, padT = 20, padB = 34;
+  const W = 640, H = 300, padL = 56, padR = 20, padT = 22, padB = 34;
   const maxVal = Math.max(sim.finalMarketingValue * 1.08, state.feeSim.principal * 1.2);
   const xOf = (yr) => padL + (yr / state.feeSim.years) * (W - padL - padR);
   const yOf = (v) => padT + (1 - v / maxVal) * (H - padT - padB);
@@ -646,37 +561,36 @@ function renderFeeCalculator() {
     const val = maxVal * t;
     const y = yOf(val);
     return `
-      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(17,24,39,0.07)" stroke-width="1"/>
-      <text x="${padL - 8}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#71717A" font-family="JetBrains Mono, monospace" font-size="11">$${Math.round(val / 1000)}k</text>`;
+      <line x1="${padL}" y1="${y.toFixed(1)}" x2="${W - padR}" y2="${y.toFixed(1)}" stroke="rgba(246,243,236,0.10)" stroke-width="1"/>
+      <text x="${padL - 10}" y="${(y + 4).toFixed(1)}" text-anchor="end" fill="#9A8F87" font-family="JetBrains Mono, monospace" font-size="11">$${Math.round(val / 1000)}k</text>`;
   }).join("");
 
   const xLabels = [0, Math.round(state.feeSim.years / 2), state.feeSim.years].map((yr) => `
-    <text x="${xOf(yr).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#71717A" font-family="JetBrains Mono, monospace" font-size="11">Yr ${yr}</text>`
+    <text x="${xOf(yr).toFixed(1)}" y="${H - 10}" text-anchor="middle" fill="#9A8F87" font-family="JetBrains Mono, monospace" font-size="11">Yr ${yr}</text>`
   ).join("");
 
   const last = sim.series[sim.series.length - 1];
   svg.innerHTML = `
     ${yTicks}
     ${xLabels}
-    <path d="${area}" fill="rgba(220, 38, 38, 0.12)"/>
-    <polyline points="${ptsM.join(" ")}" fill="none" stroke="#71717A" stroke-width="2" stroke-dasharray="5 4"/>
-    <polyline points="${ptsA.join(" ")}" fill="none" stroke="#1D4ED8" stroke-width="2.6"/>
-    <circle cx="${xOf(last.year).toFixed(1)}" cy="${yOf(last.marketingValue).toFixed(1)}" r="4" fill="#71717A"/>
-    <circle cx="${xOf(last.year).toFixed(1)}" cy="${yOf(last.auditedValue).toFixed(1)}" r="4.5" fill="#1D4ED8" stroke="#FFFFFF" stroke-width="1.5"/>
+    <path d="${area}" fill="rgba(224, 90, 43, 0.22)"/>
+    <polyline points="${ptsM.join(" ")}" fill="none" stroke="#B8F5D4" stroke-width="2" stroke-dasharray="5 4"/>
+    <polyline points="${ptsA.join(" ")}" fill="none" stroke="#E05A2B" stroke-width="2.6"/>
+    <circle cx="${xOf(last.year).toFixed(1)}" cy="${yOf(last.marketingValue).toFixed(1)}" r="4" fill="#B8F5D4"/>
+    <circle cx="${xOf(last.year).toFixed(1)}" cy="${yOf(last.auditedValue).toFixed(1)}" r="4.5" fill="#E05A2B" stroke="#1A1411" stroke-width="1.5"/>
   `;
 }
 
-function renderAccuracyLab() {
+function renderProofBroadsheet() {
   if (!state.evaluation) state.evaluation = runReproducibleEvaluation();
   const ev = state.evaluation;
   const ours = ev.results[2];
-  $("#nav-meta-f1").textContent = `${ours.f1}%`;
 
   $("#eval-kpis").innerHTML = `
-    <div class="ek-card"><div class="ek-val is-accent">${ours.f1}%</div><div class="ek-lbl">Held-out F1 (+${ev.f1GainOverBaselineA} pp vs. naive)</div></div>
-    <div class="ek-card"><div class="ek-val is-ok">${ours.fpr}%</div><div class="ek-lbl">False positive rate (-${ev.fprReductionVsBaselineB} pp vs. regex)</div></div>
-    <div class="ek-card"><div class="ek-val">${ours.brier}</div><div class="ek-lbl">Brier calibration (lower is better)</div></div>
-    <div class="ek-card"><div class="ek-val">${ours.avgMs} ms</div><div class="ek-lbl">Avg latency/pair (train ${ev.trainMs} ms)</div></div>
+    <div class="kb-cell"><div class="kb-num is-accent">${ours.f1}%</div><div class="kb-lbl">Held-out F1 (+${ev.f1GainOverBaselineA} pp vs. naive)</div></div>
+    <div class="kb-cell"><div class="kb-num is-ok">${ours.fpr}%</div><div class="kb-lbl">False positive rate (-${ev.fprReductionVsBaselineB} pp vs. regex)</div></div>
+    <div class="kb-cell"><div class="kb-num">${ours.brier}</div><div class="kb-lbl">Brier calibration (lower is better)</div></div>
+    <div class="kb-cell"><div class="kb-num">${ours.avgMs} ms</div><div class="kb-lbl">Avg latency/pair (train ${ev.trainMs} ms)</div></div>
   `;
 
   $("#eval-bars").innerHTML = ev.results.map((r, i) => `
@@ -684,7 +598,6 @@ function renderAccuracyLab() {
       <div class="eb-top"><span>${esc(r.shortName)}</span><strong>F1 ${r.f1}% · FPR ${r.fpr}%</strong></div>
       <div class="eb-track"><div class="eb-fill ${i === 2 ? "is-ours" : ""}" data-pct="${r.f1}"></div></div>
     </div>`).join("");
-  $("#eval-bars").querySelectorAll("[data-pct]").forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
 
   $("#eval-table-body").innerHTML = ev.results.map((r, i) => `
     <tr class="${i === 2 ? "is-ours" : ""}">
@@ -697,16 +610,13 @@ function renderAccuracyLab() {
     </tr>`).join("");
 
   $("#eval-cm").innerHTML = `
-    <div class="cm-cell"><span class="cm-num">${ours.tp}</span><span class="cm-lbl">True Pos</span></div>
-    <div class="cm-cell"><span class="cm-num">${ours.fp}</span><span class="cm-lbl">False Pos</span></div>
-    <div class="cm-cell"><span class="cm-num">${ours.tn}</span><span class="cm-lbl">True Neg</span></div>
-    <div class="cm-cell"><span class="cm-num">${ours.fn}</span><span class="cm-lbl">False Neg</span></div>
+    <div class="cm-item"><span class="cm-val">${ours.tp}</span><span class="cm-lbl">True Pos</span></div>
+    <div class="cm-item"><span class="cm-val">${ours.fp}</span><span class="cm-lbl">False Pos</span></div>
+    <div class="cm-item"><span class="cm-val">${ours.tn}</span><span class="cm-lbl">True Neg</span></div>
+    <div class="cm-item"><span class="cm-val">${ours.fn}</span><span class="cm-lbl">False Neg</span></div>
   `;
 
-  const wItems = ev.model.featureNames.map((fn, idx) => ({
-    label: fn.label,
-    weight: ev.model.weights[idx]
-  }));
+  const wItems = ev.model.featureNames.map((fn, idx) => ({ label: fn.label, weight: ev.model.weights[idx] }));
   const maxW = Math.max(...wItems.map((w) => Math.abs(w.weight)), 1);
   $("#eval-weights").innerHTML = wItems.map((w) => {
     const pct = Math.max(8, Math.round((Math.abs(w.weight) / maxW) * 100));
@@ -714,24 +624,34 @@ function renderAccuracyLab() {
       <div class="ew-row">
         <span>${esc(w.label)}</span>
         <div class="ew-track"><div class="ew-fill" data-pct="${pct}"></div></div>
-        <span class="ew-num">${w.weight >= 0 ? "+" : ""}${w.weight.toFixed(2)}</span>
+        <span class="ew-val">${w.weight >= 0 ? "+" : ""}${w.weight.toFixed(2)}</span>
       </div>`;
   }).join("");
-  $("#eval-weights").querySelectorAll("[data-pct]").forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
 
-  const errBox = $("#eval-error-box");
+  // Trigger bar widths cleanly via JS DOM properties (100% CSP style-src 'self' compliant!)
+  requestAnimationFrame(() => {
+    $$("#act-proof [data-pct]").forEach((el) => { el.style.width = `${el.dataset.pct}%`; });
+  });
+
+  const errEl = $("#eval-error-line");
   if (ours.errors.length) {
-    errBox.innerHTML = `<strong>Honest failure boundary on held-out test set (${ours.errors.length} error):</strong>` +
-      ours.errors.map((e) => `<div>[${esc(e.id)}] ${esc(e.type)} (${esc(e.category)}, predicted prob=${e.prob}): ${esc(e.notes)}</div>`).join("");
+    const e = ours.errors[0];
+    errEl.innerHTML = `<strong>Observed error [${esc(e.id)}]</strong><span>${esc(e.type)} (${esc(e.category)}, predicted prob=${e.prob}): ${esc(e.notes)}</span>`;
   } else {
-    errBox.innerHTML = `<strong>Zero errors on held-out test set.</strong>`;
+    errEl.innerHTML = `<strong>Error analysis</strong><span>Zero errors recorded on held-out split.</span>`;
   }
 }
 
-function renderExports() {
-  if (!state.audit) return;
-  $("#preview-checklist").textContent = buildDiligenceChecklistMarkdown(state.audit, state.title, state.appliedPatches);
-  $("#preview-anki").textContent = buildFinancialAnkiCsv(state.audit, state.appliedPatches);
+function getExportText(tabKey) {
+  if (!state.audit) return "";
+  if (tabKey === "anki") return buildFinancialAnkiCsv(state.audit, state.appliedPatches);
+  if (tabKey === "reconciled") return buildReconciledLedgerMarkdown(state.workingDocs, state.appliedPatches, state.title);
+  return buildDiligenceChecklistMarkdown(state.audit, state.title, state.appliedPatches);
+}
+
+function renderExportSheet() {
+  $$(".es-tab").forEach((t) => t.classList.toggle("is-active", t.dataset.exportTab === state.activeExportTab));
+  $("#export-preview").textContent = getExportText(state.activeExportTab);
 }
 
 function downloadText(filename, content, mime) {
@@ -771,12 +691,9 @@ async function parseLocalBrowserFile(file) {
   const looksLikeDeck = /deck|slide|factsheet|marketing|pitch|budget|plan/i.test(file.name) || ext === ".pptx";
   const role = looksLikeDeck ? "slides" : "reference";
 
-  if (ext === ".csv") {
-    return parseFinancialCsv(file.name, new TextDecoder("utf-8").decode(bytes), role);
-  }
-  if (ext === ".txt" || ext === ".md") {
-    return parsePlainDocument(file.name, new TextDecoder("utf-8").decode(bytes), role);
-  }
+  if (ext === ".csv") return parseFinancialCsv(file.name, new TextDecoder("utf-8").decode(bytes), role);
+  if (ext === ".txt" || ext === ".md") return parsePlainDocument(file.name, new TextDecoder("utf-8").decode(bytes), role);
+
   if (ext === ".pptx" || ext === ".docx") {
     if (typeof window.JSZip !== "function") throw new Error("Local ZIP parser unavailable.");
     const zip = await window.JSZip.loadAsync(buf);
@@ -787,29 +704,22 @@ async function parseLocalBrowserFile(file) {
         .sort((a, b) => Number(a.match(/(\d+)\.xml$/)[1]) - Number(b.match(/(\d+)\.xml$/)[1]))
         .slice(0, SECURITY_LIMITS.MAX_PPTX_SLIDES);
       for (let i = 0; i < slidePaths.length; i++) {
-        const xml = await zip.files[slidePaths[i]].async("string");
-        const txt = parsePptxSlideXml(xml);
+        const txt = parsePptxSlideXml(await zip.files[slidePaths[i]].async("string"));
         if (txt) pages.push({ page: i + 1, unitLabel: "Slide", text: txt });
       }
-    } else {
-      const docFile = zip.files["word/document.xml"];
-      if (docFile) {
-        const xml = await docFile.async("string");
-        const stripped = xml.replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, " ").replace(/[ \t]+/g, " ").trim();
-        const docParsed = parsePlainDocument(file.name, stripped, role);
-        pages.push(...docParsed.pages);
-      }
+    } else if (zip.files["word/document.xml"]) {
+      const xml = await zip.files["word/document.xml"].async("string");
+      const stripped = xml.replace(/<\/w:p>/g, "\n").replace(/<[^>]+>/g, " ").replace(/[ \t]+/g, " ").trim();
+      pages.push(...parsePlainDocument(file.name, stripped, role).pages);
     }
-    const chartPaths = Object.keys(zip.files)
-      .filter((k) => /charts\/chart\d+\.xml$/i.test(k))
-      .slice(0, SECURITY_LIMITS.MAX_CHART_FILES);
+    const chartPaths = Object.keys(zip.files).filter((k) => /charts\/chart\d+\.xml$/i.test(k)).slice(0, SECURITY_LIMITS.MAX_CHART_FILES);
     for (let i = 0; i < chartPaths.length; i++) {
-      const xml = await zip.files[chartPaths[i]].async("string");
-      const ch = parseOoxmlChartXml(xml, `Chart ${i + 1}`);
+      const ch = parseOoxmlChartXml(await zip.files[chartPaths[i]].async("string"), `Chart ${i + 1}`);
       if (ch) pages.push({ page: pages.length + 1, unitLabel: "Chart", text: ch.text });
     }
     return { name: file.name, role, pages };
   }
+
   if (ext === ".pdf") {
     const pdfjs = await ensurePdfJs();
     const pdf = await pdfjs.getDocument({ data: bytes }).promise;
@@ -829,62 +739,56 @@ async function parseLocalBrowserFile(file) {
 async function handleLocalFiles(fileList) {
   const files = Array.from(fileList || []).slice(0, SECURITY_LIMITS.MAX_FILES);
   if (files.length < 2) {
-    showToast("Please select 2 to 5 files so Bisik Ledger can cross-check them.");
+    showToast("Select 2 to 5 files so Bisik Ledger can compare them.");
     return;
   }
-  setSkeletonVisible(true);
+  setSkeleton(true);
   try {
     const parsed = [];
     for (const f of files) parsed.push(await parseLocalBrowserFile(f));
-    const hasRef = parsed.some((d) => d.role === "reference");
-    if (!hasRef && parsed.length >= 2) parsed[parsed.length - 1].role = "reference";
-    const hasSlides = parsed.some((d) => d.role === "slides");
-    if (!hasSlides && parsed.length >= 2) parsed[0].role = "slides";
+    if (!parsed.some((d) => d.role === "reference")) parsed[parsed.length - 1].role = "reference";
+    if (!parsed.some((d) => d.role === "slides")) parsed[0].role = "slides";
 
     state.isCustomUpload = true;
-    state.title = `Local audit (${parsed.length} files)`;
+    state.title = `Your ${parsed.length} Local Files`;
     state.originalDocs = structuredClone(parsed);
     state.workingDocs = structuredClone(parsed);
     state.appliedPatches = [];
-    state.listFilter = "mismatches";
+    state.showRedFlags = false;
     state.audit = runLocalAudit(state.workingDocs);
     state.selectedId = state.audit.contradictions[0]?.id || null;
     syncFeeSimFromAudit(null);
-    switchView("findings");
     renderAll();
+    $("#act-check")?.scrollIntoView({ behavior: "smooth" });
     showToast(`Audited ${parsed.length} local files (0 bytes uploaded)`);
   } catch (err) {
     showToast(err?.message || "Could not parse selected files.");
   } finally {
-    setSkeletonVisible(false);
+    setSkeleton(false);
   }
 }
 
-/* Optional 4-Step Spotlight Tour (Explicitly user-triggered via Quick tour) */
+/* AUTO-START 4-STEP INTERACTIVE WALKTHROUGH */
 const TOUR_STEPS = [
   {
-    target: "#rail-scenarios",
-    mobileTarget: ".mobile-sample-bar",
-    title: "1. Pick a sample or upload files",
-    desc: "Switch between Company 10-K, ETF Fees, or Personal Bank CSV, or upload 2 to 5 of your own local files."
+    target: "#chooser-strip",
+    title: "Choose a pair or drop your files",
+    desc: "Start with one of three realistic samples (Company 10-K, ETF Prospectus, or Personal Bank CSV) or drop 2 to 5 local files. Nothing ever leaves your browser."
   },
   {
-    target: "#finding-detail",
-    mobileTarget: "#finding-detail",
-    title: "2. Compare both documents side by side",
-    desc: "See the promotional claim next to the audited filing quote. Expand the L2 risk row anytime to inspect feature weights."
+    target: "#xray-stage",
+    title: "Compare both numbers side by side",
+    desc: "Switch through each numbered difference along the top bar. The marketing claim sits on the left and the official filing quote sits directly across on the right."
   },
   {
-    target: '.rail-nav-item[data-view="fees"]',
-    mobileTarget: '.mbn-item[data-view="fees"]',
-    title: "3. Check long-term fee drag",
-    desc: "Open the Fee calculator to test how hidden expense ratios compound over 3 to 30 years."
+    target: "#act-fees",
+    title: "See how hidden fees compound",
+    desc: "Drag the amount, years, and rate sliders to see the exact multi-year cost of an expense ratio difference in plain math."
   },
   {
-    target: '.rail-nav-item[data-view="accuracy"]',
-    mobileTarget: '.mbn-item[data-view="accuracy"]',
-    title: "4. Reproduce AI accuracy & export",
-    desc: "Inspect our 97.6% F1 / 0% FPR benchmark against two baselines, then download your verified checklist or Anki deck."
+    target: "#act-proof",
+    title: "Check 97.6% AI accuracy & export",
+    desc: "Re-run our zero-LLM L2 model benchmark against two baselines anytime, inspect failure boundaries, and export your verified report."
   }
 ];
 
@@ -902,118 +806,150 @@ function closeTour() {
   $("#tour-backdrop").classList.add("hidden");
   $("#tour-spotlight").classList.add("hidden");
   $("#tour-card").classList.add("hidden");
+  try { localStorage.setItem(TOUR_STORAGE_KEY, "1"); } catch {}
 }
 
 function renderTourStep() {
   const step = TOUR_STEPS[state.tourIndex];
-  const isMobile = window.innerWidth <= 960;
-  const el = $(isMobile ? step.mobileTarget : step.target) || $("#app-window");
+  const el = $(step.target) || $("#act-check");
   el.scrollIntoView({ behavior: "smooth", block: "center" });
 
   setTimeout(() => {
     if (!state.tourActive) return;
     const r = el.getBoundingClientRect();
     const spot = $("#tour-spotlight");
-    spot.style.left = `${Math.max(6, r.left - 4)}px`;
-    spot.style.top = `${Math.max(6, r.top - 4)}px`;
-    spot.style.width = `${Math.min(window.innerWidth - 12, r.width + 8)}px`;
-    spot.style.height = `${Math.min(window.innerHeight - 12, r.height + 8)}px`;
+    spot.style.left = `${Math.max(8, r.left - 6)}px`;
+    spot.style.top = `${Math.max(64, r.top - 6)}px`;
+    spot.style.width = `${Math.min(window.innerWidth - 16, r.width + 12)}px`;
+    spot.style.height = `${Math.min(window.innerHeight - 96, Math.min(r.height + 12, 340))}px`;
 
-    const card = $("#tour-card");
-    if (!isMobile) {
-      const top = r.bottom + 14 + 210 < window.innerHeight ? r.bottom + 14 : Math.max(72, r.top - 220);
-      const left = Math.min(window.innerWidth - 380, Math.max(16, r.left));
+    if (window.innerWidth > 880) {
+      const card = $("#tour-card");
+      const spotBottom = Math.max(64, r.top - 6) + Math.min(window.innerHeight - 96, Math.min(r.height + 12, 340));
+      const top = spotBottom + 230 < window.innerHeight ? spotBottom + 14 : Math.max(72, window.innerHeight - 255);
+      const left = Math.min(window.innerWidth - 400, Math.max(24, r.left));
       card.style.top = `${top}px`;
       card.style.left = `${left}px`;
     }
-  }, 180);
+  }, 220);
 
   $("#tour-step-pill").textContent = `Step ${state.tourIndex + 1} of ${TOUR_STEPS.length}`;
   $("#tour-title").textContent = step.title;
   $("#tour-desc").textContent = step.desc;
-  $("#tour-progress-fill").style.width = `${((state.tourIndex + 1) / TOUR_STEPS.length) * 100}%`;
+  $("#tour-fill").style.width = `${((state.tourIndex + 1) / TOUR_STEPS.length) * 100}%`;
   $("#tour-prev").disabled = state.tourIndex === 0;
-  $("#tour-next").textContent = state.tourIndex === TOUR_STEPS.length - 1 ? "Done" : "Next";
+  $("#tour-next").textContent = state.tourIndex === TOUR_STEPS.length - 1 ? "Start checking" : "Next";
+}
+
+function setupScrollChoreography() {
+  const progressEl = $("#scroll-progress");
+  const dockItems = $$(".md-item");
+  const sections = ["act-check", "act-fees", "act-proof", "act-export"].map((id) => document.getElementById(id)).filter(Boolean);
+
+  const onScroll = () => {
+    const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+    if (progressEl) progressEl.style.width = `${Math.min(100, (window.scrollY / max) * 100)}%`;
+
+    let activeId = "act-check";
+    for (const s of sections) {
+      if (s.getBoundingClientRect().top <= window.innerHeight * 0.42) activeId = s.id;
+    }
+    dockItems.forEach((a) => a.classList.toggle("is-active", a.dataset.dock === activeId));
+  };
+  window.addEventListener("scroll", onScroll, { passive: true });
+  onScroll();
+
+  if ("IntersectionObserver" in window) {
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) {
+          e.target.classList.add("is-in");
+          io.unobserve(e.target);
+        }
+      }
+    }, { threshold: 0.08 });
+    $$("[data-reveal]").forEach((el) => io.observe(el));
+  } else {
+    $$("[data-reveal]").forEach((el) => el.classList.add("is-in"));
+  }
 }
 
 function wireEvents() {
-  $$("[data-scenario]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      switchView("findings");
-      loadScenario(btn.dataset.scenario, true);
-    });
+  $$(".chooser-item[data-scenario]").forEach((btn) => {
+    btn.addEventListener("click", () => loadScenario(btn.dataset.scenario, true));
   });
 
-  $$("[data-view]").forEach((btn) => {
-    btn.addEventListener("click", () => switchView(btn.dataset.view));
-  });
-
-  const triggerUpload = () => $("#file-input").click();
-  $("#btn-top-upload")?.addEventListener("click", triggerUpload);
-  $("#btn-hero-upload")?.addEventListener("click", triggerUpload);
-  $("#btn-rail-upload")?.addEventListener("click", triggerUpload);
-  $("#btn-mobile-upload")?.addEventListener("click", triggerUpload);
+  const openFiles = () => $("#file-input").click();
+  $("#btn-top-upload")?.addEventListener("click", openFiles);
+  $("#btn-hero-upload")?.addEventListener("click", openFiles);
+  $("#btn-chooser-upload")?.addEventListener("click", openFiles);
   $("#file-input")?.addEventListener("change", (e) => {
     if (e.target.files?.length) handleLocalFiles(e.target.files);
     e.target.value = "";
   });
 
-  const dz = $("#dropzone");
-  dz?.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("is-dragover"); });
-  dz?.addEventListener("dragleave", () => dz.classList.remove("is-dragover"));
-  dz?.addEventListener("drop", (e) => {
+  const dropEl = $("#btn-chooser-upload");
+  dropEl?.addEventListener("dragover", (e) => { e.preventDefault(); dropEl.classList.add("is-dragover"); });
+  dropEl?.addEventListener("dragleave", () => dropEl.classList.remove("is-dragover"));
+  dropEl?.addEventListener("drop", (e) => {
     e.preventDefault();
-    dz.classList.remove("is-dragover");
+    dropEl.classList.remove("is-dragover");
     if (e.dataTransfer?.files?.length) handleLocalFiles(e.dataTransfer.files);
   });
 
   $("#btn-clear-uploads")?.addEventListener("click", () => loadScenario("corporate", true));
-  $("#btn-dismiss-helper")?.addEventListener("click", () => $("#helper-strip")?.classList.add("hidden"));
+  $("#btn-verify-all")?.addEventListener("click", acceptAllRemaining);
+  $("#btn-reset-all")?.addEventListener("click", () => {
+    state.workingDocs = structuredClone(state.originalDocs);
+    state.appliedPatches = [];
+    showToast("Reset to original figures");
+    runAuditAndRender();
+  });
+  $("#btn-toggle-flags")?.addEventListener("click", () => {
+    state.showRedFlags = !state.showRedFlags;
+    renderRedFlagsDrawer();
+  });
 
-  $("#filter-mismatches")?.addEventListener("click", () => { state.listFilter = "mismatches"; renderFindings(); });
-  $("#filter-redflags")?.addEventListener("click", () => { state.listFilter = "redflags"; renderFindings(); });
-
-  $("#sl-principal")?.addEventListener("input", (e) => { state.feeSim.principal = Number(e.target.value); renderFeeCalculator(); renderChrome(); });
-  $("#sl-years")?.addEventListener("input", (e) => { state.feeSim.years = Number(e.target.value); renderFeeCalculator(); renderChrome(); });
-  $("#sl-growth")?.addEventListener("input", (e) => { state.feeSim.hypotheticalGrowthPct = Number(e.target.value); renderFeeCalculator(); renderChrome(); });
+  $("#sl-principal")?.addEventListener("input", (e) => { state.feeSim.principal = Number(e.target.value); renderFeeCalculator(); });
+  $("#sl-years")?.addEventListener("input", (e) => { state.feeSim.years = Number(e.target.value); renderFeeCalculator(); });
+  $("#sl-growth")?.addEventListener("input", (e) => { state.feeSim.hypotheticalGrowthPct = Number(e.target.value); renderFeeCalculator(); });
 
   $("#btn-rerun-eval")?.addEventListener("click", () => {
-    setSkeletonVisible(true);
-    setTimeout(() => {
-      state.evaluation = runReproducibleEvaluation();
-      renderAccuracyLab();
-      setSkeletonVisible(false);
-      showToast(`Re-trained L2 model in ${state.evaluation.trainMs} ms (${state.evaluation.results[2].f1}% F1)`);
-    }, 200);
+    state.evaluation = runReproducibleEvaluation();
+    renderProofBroadsheet();
+    showToast(`Re-trained L2 model in ${state.evaluation.trainMs} ms (${state.evaluation.results[2].f1}% F1)`);
   });
 
+  $$(".es-tab").forEach((t) => {
+    t.addEventListener("click", () => {
+      state.activeExportTab = t.dataset.exportTab;
+      renderExportSheet();
+    });
+  });
+
+  $("#btn-copy-active")?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText($("#export-preview").textContent);
+    showToast("Copied to clipboard");
+  });
   $("#btn-dl-checklist")?.addEventListener("click", () => {
-    downloadText("bisik-ledger-diligence-checklist.md", buildDiligenceChecklistMarkdown(state.audit, state.title, state.appliedPatches), "text/markdown");
-    showToast("Downloaded due diligence checklist (.md)");
+    downloadText("bisik-ledger-diligence-checklist.md", getExportText("checklist"), "text/markdown");
+    showToast("Downloaded diligence checklist (.md)");
   });
   $("#btn-dl-anki")?.addEventListener("click", () => {
-    downloadText("bisik-ledger-financial-flashcards.csv", buildFinancialAnkiCsv(state.audit, state.appliedPatches), "text/csv;charset=utf-8");
+    downloadText("bisik-ledger-flashcards.csv", getExportText("anki"), "text/csv;charset=utf-8");
     showToast("Downloaded Anki flashcards (.csv)");
   });
   $("#btn-dl-reconciled")?.addEventListener("click", () => {
-    downloadText("bisik-ledger-verified-summary.md", buildReconciledLedgerMarkdown(state.workingDocs, state.appliedPatches, state.title), "text/markdown");
-    showToast("Downloaded verified ledger (.md)");
+    downloadText("bisik-ledger-verified-summary.md", getExportText("reconciled"), "text/markdown");
+    showToast("Downloaded verified summary (.md)");
   });
   $("#btn-dl-json")?.addEventListener("click", () => {
     downloadText("bisik-ledger-audit-ml-report.json", buildLedgerJsonReport(state.audit, state.appliedPatches, state.title, state.evaluation || runReproducibleEvaluation()), "application/json");
-    showToast("Downloaded full Audit + ML report (.json)");
+    showToast("Downloaded full Audit + ML JSON");
   });
 
-  $("#btn-copy-checklist")?.addEventListener("click", async () => {
-    await navigator.clipboard.writeText($("#preview-checklist").textContent);
-    showToast("Copied Markdown checklist");
-  });
-  $("#btn-copy-anki")?.addEventListener("click", async () => {
-    await navigator.clipboard.writeText($("#preview-anki").textContent);
-    showToast("Copied Anki CSV");
-  });
-
-  $("#btn-rail-guide")?.addEventListener("click", startTour);
+  // Auto-start tour controls + header Guide replay button
+  $("#btn-nav-guide")?.addEventListener("click", startTour);
   $("#tour-close")?.addEventListener("click", closeTour);
   $("#tour-skip")?.addEventListener("click", closeTour);
   $("#tour-backdrop")?.addEventListener("click", closeTour);
@@ -1023,6 +959,7 @@ function wireEvents() {
     else closeTour();
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.tourActive) closeTour(); });
+  window.addEventListener("resize", () => requestAnimationFrame(updateFilmstripIndicator), { passive: true });
 }
 
 function init() {
@@ -1031,10 +968,16 @@ function init() {
   state.vault3d = createFinancialVault3D($("#vault-3d-canvas"));
   wireEvents();
   loadScenario("corporate", false);
+  setupScrollChoreography();
 
-  if (new URLSearchParams(location.search).get("tour") === "1") {
-    setTimeout(startTour, 400);
+  // Auto-launch interactive tutorial on first visit (skip only when ?notour=1 or already seen)
+  const skipParam = new URLSearchParams(location.search).get("notour") === "1";
+  let seen = false;
+  try { seen = localStorage.getItem(TOUR_STORAGE_KEY) === "1"; } catch {}
+  if (!skipParam && !seen) {
+    setTimeout(startTour, 650);
   }
+
   if ("serviceWorker" in navigator && location.protocol === "https:") {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }

@@ -1,12 +1,12 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" fill="none">
-  <!-- Solid Obsidian Precision Tile (flat, zero gradients or glows) -->
-  <rect x="4" y="4" width="120" height="120" rx="28" fill="#111827"/>
-  <!-- Left Ledger Column Spine -->
-  <rect x="31" y="28" width="12" height="72" rx="6" fill="#FFFFFF"/>
-  <!-- Top Claim Sheet Bar (aligned upper bowl) -->
-  <path d="M51 34 H76 C86.5 34 94 40.5 94 49.5 C94 58.5 86.5 64 76 64 H51" stroke="#FFFFFF" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Bottom Audited Filing Bar (stronger grounded ledger bowl) -->
-  <path d="M51 64 H79 C90.5 64 98 71 98 81.5 C98 92 90 98 78.5 98 H51" stroke="#93C5FD" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
-  <!-- Precision Cobalt Verification Fulcrum (exact center alignment point) -->
-  <rect x="52" y="56" width="16" height="16" rx="4" transform="rotate(45 60 64)" fill="#1D4ED8"/>
+  <!-- Flat Deep Espresso Tile (Bisik. signature palette, zero gradients or glows) -->
+  <rect x="4" y="4" width="120" height="120" rx="28" fill="#1A1411"/>
+  <!-- Left Architectural Ledger Spine -->
+  <rect x="32" y="28" width="12" height="72" rx="6" fill="#F6F3EC"/>
+  <!-- Upper Claim Bowl (Warm Ivory) -->
+  <path d="M52 34 H76 C86.5 34 94 40.5 94 49.5 C94 58.5 86.5 64 76 64 H52" stroke="#F6F3EC" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Lower Audited Ledger Bowl (Warm Terracotta) -->
+  <path d="M52 64 H79 C90.5 64 98 71 98 81.5 C98 92 90 98 78.5 98 H52" stroke="#E05A2B" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Precision Center Verification Fulcrum Diamond (Warm Ivory on Terracotta junction) -->
+  <rect x="52" y="56" width="16" height="16" rx="3.5" transform="rotate(45 60 64)" fill="#F6F3EC"/>
 </svg>
